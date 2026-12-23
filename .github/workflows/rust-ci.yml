@@ -139,3 +139,107 @@ jobs:
 
       - name: Compile and lint for Android (cargo clippy)
         run: cargo clippy --target "$ANDROID_TARGET" -- -D warnings
+
+  # Builds an optimized APK for testers. It is signed with a throwaway debug key,
+  # so it cannot be published or update an earlier test build.
+  test-apk:
+    name: Build test APK
+    needs: [rust, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust for Android
+        run: |
+          rustup toolchain install stable --profile minimal --target aarch64-linux-android --target armv7-linux-androideabi
+          rustup default stable
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            src-tauri/target
+          key: rust-apk-${{ hashFiles('src-tauri/Cargo.toml', 'src-tauri/Cargo.lock') }}
+          restore-keys: rust-apk-
+
+      - name: Install packages
+        run: bun install --frozen-lockfile
+
+      # The Android project is generated here and never committed.
+      # Both phone types are included because many low-end phones are 32-bit.
+      - name: Build the APK
+        run: |
+          set -o pipefail
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          bun run tauri android init --ci --skip-targets-install 2>&1 | tee "$RUNNER_TEMP/build.log"
+          bun run tauri android build --ci --apk --target aarch64 --target armv7 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+
+      - name: Sign the APK with a debug key
+        run: |
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          apk="$RUNNER_TEMP/ai-labs-test-${GITHUB_SHA::7}.apk"
+          unsigned=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release-unsigned.apk')
+          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.keystore" -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/debug.keystore" --ks-pass pass:android --out "$apk" "$unsigned"
+          "$tools/apksigner" verify "$apk"
+          echo "APK=$apk" >> "$GITHUB_ENV"
+          abis=$("$tools/aapt2" dump badging "$apk" | grep '^native-code')
+          echo "::notice title=Test APK::$(du -h "$apk" | cut -f1), $abis"
+
+      - name: Save the APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ env.APK }}
+          archive: false
+          retention-days: 14
+          if-no-files-found: error
+
+      # Catches a build that crashes on launch before testers download it.
+      # The emulator runs the phone APK by translating its ARM code.
+      - name: Start the APK in an emulator
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          image="system-images;android-34;google_apis;x86_64"
+          sudo chmod 666 /dev/kvm
+          {
+            yes | sdkmanager "emulator" "$image" > /dev/null || true
+            echo no | avdmanager create avd --name test --package "$image" --device pixel_5
+          } 2>&1 | tee "$RUNNER_TEMP/build.log"
+          emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect &
+          timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+          adb root && adb wait-for-device
+          app=com.quantivelle.ailabs
+          adb install "$APK"
+          adb logcat -c
+          adb shell am start -W -n "$app/.MainActivity"
+          for attempt in $(seq 1 12); do
+            sleep 5
+            adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+            if adb shell cat /sdcard/screen.xml | grep -q "Ask questions using your own AI"; then found=1; break; fi
+          done
+          adb logcat -d -t 400 '*:E' > "$RUNNER_TEMP/build.log"
+          adb shell pidof "$app"
+          test "${found:-0}" = 1
+          adb shell ls -l "/data/data/$app/no_backup/ai-labs.db"
+          echo "::notice title=Emulator::The app started, showed AI Chat and created its database."
+
+      - name: Show the end of the log
+        if: ${{ failure() }}
+        run: |
+          log=$(tail -c 3500 "$RUNNER_TEMP/build.log" | sed 's/\x1b\[[0-9;]*m//g; s/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::error title=End of log::$log"

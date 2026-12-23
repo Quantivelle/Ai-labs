@@ -1,5 +1,12 @@
 mod commands;
+mod db;
 mod documents;
+#[cfg(test)]
+mod test_support;
+
+use tauri::Manager;
+
+use db::Database;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -12,12 +19,29 @@ pub fn run() {
                         .build(),
                 )?;
             }
+
+            let path = app.path().app_data_dir()?.join(db::DATABASE_FILE);
+            app.manage(Database::new(path));
+            // Open the database early, without delaying the first screen.
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                if let Err(error) = handle.state::<Database>().run(|_| Ok(())) {
+                    log::error!("The database is not ready: {error:?}");
+                }
+            });
             Ok(())
         })
         .plugin(tauri_plugin_dialog::init())
         // Used only from Rust. No capability grants the UI its commands.
         .plugin(tauri_plugin_fs::init())
-        .invoke_handler(tauri::generate_handler![commands::documents::open_document])
+        .invoke_handler(tauri::generate_handler![
+            commands::chats::add_message,
+            commands::chats::create_chat,
+            commands::chats::delete_chat,
+            commands::chats::list_chats,
+            commands::chats::list_messages,
+            commands::documents::open_document,
+        ])
         .run(tauri::generate_context!());
 
     if let Err(error) = result {

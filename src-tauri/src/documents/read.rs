@@ -48,36 +48,11 @@ pub fn read_pdf() -> Result<String, DocumentError> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use super::super::{read_document, read_path};
     use super::*;
+    use crate::test_support::TempFolder;
 
     const HINDI: &str = "# नमस्ते\n";
-
-    /// A temporary folder that is deleted when the test ends.
-    struct TempFolder(PathBuf);
-
-    impl TempFolder {
-        fn new(name: &str) -> Self {
-            let unique_name = format!("ai-labs-{}-{name}", std::process::id());
-            let folder = std::env::temp_dir().join(unique_name);
-            fs::create_dir_all(&folder).unwrap();
-            Self(folder)
-        }
-
-        fn file(&self, name: &str, content: &[u8]) -> PathBuf {
-            let path = self.0.join(name);
-            fs::write(&path, content).unwrap();
-            path
-        }
-    }
-
-    impl Drop for TempFolder {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
 
     #[test]
     fn reads_text_and_markdown_with_the_file_name() {

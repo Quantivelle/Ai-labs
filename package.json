@@ -9,7 +9,7 @@
     "typecheck": "bunx --bun tsc --noEmit",
     "lint": "bunx --bun biome check .",
     "test": "bunx --bun vitest run",
-    "tauri": "bunx --bun tauri"
+    "tauri": "bun node_modules/@tauri-apps/cli/tauri.js"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
