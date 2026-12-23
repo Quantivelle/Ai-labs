@@ -1,0 +1,22 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+src-tauri/target/
+src-tauri/gen/
+*.tsbuildinfo
+
+# Python
+.venv/
+__pycache__/
+
+# Secrets and user data
+.env
+.env.*
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs and system files
+*.log
+.DS_Store

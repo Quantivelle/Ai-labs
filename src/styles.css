@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+/* Colors from AGENTS.md section 8. Surfaces are mixed from the same tokens. */
+:root {
+  color-scheme: light dark;
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --muted-foreground: #475569;
+  --primary: #1d4ed8;
+  --destructive: #b91c1c;
+  --success: #15803d;
+  --input: #64748b;
+  --surface: color-mix(in srgb, var(--foreground) 6%, var(--background));
+  --border: color-mix(in srgb, var(--foreground) 16%, var(--background));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0f172a;
+    --foreground: #f1f5f9;
+    --muted-foreground: #cbd5e1;
+    --primary: #93c5fd;
+    --destructive: #fca5a5;
+    --success: #86efac;
+    --input: #94a3b8;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--background);
+  --color-card-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--background);
+  --color-secondary: var(--surface);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--surface);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--surface);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--primary);
+  /* No automatic transitions. Add motion explicitly with motion-safe classes. */
+  --default-transition-duration: 0s;
+}
