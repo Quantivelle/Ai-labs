@@ -1,182 +1,246 @@
 # ARCHITECTURE.md: The Map
 
-How the app is organized and how data moves through it. Rules live in
-`AGENTS.md`; current status lives in `PROGRESS.md`.
+How the app is organized and how data moves. Rules live in `AGENTS.md`; status
+lives in `PROGRESS.md`.
 
-**Everything below is planned.** The repository contains only documentation so
-far. When a part is built, change its status here.
+Items marked "Later" are not part of the first release. Everything not listed
+here is still planned:
+
+| Part | Path | Status |
+| --- | --- | --- |
+| App shell and navigation | `src/App.tsx`, `src/components/` | Built |
+| Chat, Notes and Documents screens | `src/features/` | Layout only; actions disabled |
+| Tauri window and startup | `src-tauri/` | Written, not compiled |
+| Document reading | `src-tauri/src/documents/` | Placeholders that return an error |
 
 ## 1. Overview
 
-An installed Tauri 2 app for desktop and Android. There is no project-owned
-server.
-
 ```text
 +------------------------------------------------------+
-| UI and logic: React + TypeScript (Tauri webview)     |
-| screens, AI orchestration, provider adapters, MCP    |
+| Frontend: React + TypeScript in a Tauri 2 window     |
+| screens, AI orchestration, adapters, MCP client      |
 +--------------------------+---------------------------+
-                           | typed Tauri commands and events
+                           | typed commands and events
 +--------------------------v---------------------------+
-| Core: Rust                                           |
-| database, key store, network, files, terminal, jobs  |
+| Core: Rust (desktop and Android)                     |
+| files, document reading, jobs, database, keys,       |
+| network, terminal (desktop only)                     |
 +------+-------------------+--------------------+------+
        |                   |                    |
-    SQLite          Python engine          AI, search and
-   (on device)      (desktop only)         MCP services
-                    JSON over stdio        (HTTPS)
+    SQLite          Python sidecar         OpenRouter and
+   (on device)      (desktop only,         MCP services
+                    advanced work)         (HTTPS)
 ```
 
-## 2. Folder structure
+There is no project-owned server and there are no server routes. The first release
+has no accounts, feeds or posting. Tauri commands are local calls inside the app.
+
+## 2. Release scope
+
+| Feature | Release |
+| --- | --- |
+| AI Chat, with OpenRouter and the user's key | First |
+| Notes | First |
+| Document Reading: text, Markdown and basic PDF | First |
+| Opt-in sending of a document to AI | First |
+| Python sidecar, RLM workflows, complex documents and data analysis | Later |
+| MCP tools, code editor, terminal, web search | Later |
+| Task reminders and persistent local memory | Later |
+| Lessons and quizzes | Later |
+
+Settings needed by first-release features, such as API keys, are included.
+
+## 3. Cross-platform boundary
+
+Core features never depend on Python. If a layer is unavailable, the app uses
+the next suitable one or explains what is missing.
+
+| Task | Desktop | Android |
+| --- | --- | --- |
+| Read text, Markdown and basic PDF text | Rust | Rust |
+| Notes and local search | Rust + SQLite | Rust + SQLite |
+| AI chat and reasoning | OpenRouter | OpenRouter |
+| Scanned or complex documents | AI with consent; Python later | AI with consent |
+| RLM workflows (later) | Python + OpenRouter | Direct AI request, with a notice that RLM needs desktop |
+| Complex data analysis (later) | Python | "Available on desktop" |
+| Code editor (later) | Monaco | Plain text area |
+| Terminal and local MCP servers (later) | Yes | No |
+| Remote MCP servers (later) | Yes | Yes |
+
+Without a key or internet, notes, local document reading and local search still
+work.
+
+**Basic PDF** means a PDF that contains selectable text. Reading order may be
+imperfect in columns and tables. Scanned PDFs have no text to extract, so the app
+says so and may offer the opt-in AI path.
+
+## 4. Folder structure
 
 ```text
 /
-├── AGENTS.md
-├── ARCHITECTURE.md
-├── PROGRESS.md
-├── README.md
-├── index.html              # Vite entry file (allowed exception)
-├── package.json            # Scripts, run with Bun
+├── index.html
+├── package.json
 ├── vite.config.ts
 ├── tsconfig.json
-├── src/                    # TypeScript
-│   ├── main.tsx            # App entry point
-│   ├── styles.css          # Tailwind import and tokens (allowed exception)
-│   ├── components/         # Shared components
-│   │   └── ui/             # shadcn/ui components
-│   ├── features/           # One folder per feature
-│   │   ├── lessons/
-│   │   ├── notes/
-│   │   ├── quiz/
-│   │   ├── tutor/
-│   │   └── settings/
-│   ├── ai/                 # Orchestrator, adapters, tools, MCP
-│   ├── lib/                # Helpers and Rust command wrappers
-│   └── text/               # All text shown to users
-├── src-tauri/              # Rust
-│   ├── src/
-│   ├── migrations/         # SQL migrations
-│   ├── capabilities/       # Tauri permissions
+├── biome.json          # lint and format rules
+├── components.json     # shadcn/ui settings
+├── src/
+│   ├── main.tsx        # entry point
+│   ├── App.tsx         # layout and screen switching
+│   ├── styles.css
+│   ├── components/ui/
+│   ├── features/       # chat, notes, documents, settings
+│   ├── ai/             # orchestrator, providers; later: tools, mcp, search
+│   ├── lib/commands/   # the only code that calls Rust
+│   └── text/
+├── src-tauri/
+│   ├── src/            # commands, db, keys, net, files, documents, jobs
+│   │                   # desktop: python; later: terminal
+│   ├── migrations/
+│   ├── capabilities/
 │   └── tauri.conf.json
-└── python/                 # Python engine
-    ├── engine/
+└── python/             # later: desktop only, advanced work
+    ├── engine/         # main.py; later: rlm, documents, analysis
     └── tests/
 ```
 
 Create folders only when the first real file needs them.
 
-## 3. Core modules
+## 5. Layers
 
-### TypeScript
+### Frontend (TypeScript)
 
-| Module | Path | Purpose | Status |
-| --- | --- | --- | --- |
-| App shell | `src/main.tsx` | Start the app, navigation, theme, error screen | Planned |
-| Command wrappers | `src/lib/commands/` | The only place that calls Rust; checks inputs and results | Planned |
-| Settings and keys | `src/features/settings/` | Add, replace and delete API keys; preferences | Planned |
-| Lessons | `src/features/lessons/` | Show lessons and track progress | Planned |
-| Notes | `src/features/notes/` | Create, edit and search notes | Planned |
-| Quiz | `src/features/quiz/` | Run quizzes, score them, save results | Planned |
-| AI tutor | `src/features/tutor/` | Chat screen for the connected provider | Planned |
-| Orchestrator | `src/ai/orchestrator.ts` | Run agent steps, enforce limits, support Stop | Planned |
-| Provider adapters | `src/ai/providers/` | One adapter per AI provider, one shared interface | Planned |
-| Search adapters | `src/ai/search/` | One adapter per web search provider | Planned |
-| Agent tools | `src/ai/tools/` | Tools the AI may request, with user approval | Planned |
-| MCP client | `src/ai/mcp/` | Connect to MCP servers | Planned |
+- Shows screens and handles input. It does no heavy processing.
+- Uses Tailwind CSS and shadcn/ui.
+- Runs the main AI chat and agent loop.
+- Shows the consent screen before a document is sent to AI.
+- Uses short `transform` and `opacity` animations, which the GPU can usually
+  handle. The app must stay fully usable with motion off.
+- Later, loads Monaco only when the editor opens, on desktop.
 
-### Rust
+### Core (Rust)
 
-| Module | Path | Purpose | Status |
-| --- | --- | --- | --- |
-| Commands | `src-tauri/src/commands/` | Commands the UI may call | Planned |
-| Database | `src-tauri/src/db/` | Open SQLite, run migrations and queries | Planned |
-| Key store | `src-tauri/src/keys/` | Save, use and delete keys in the secure store | Planned |
-| Network | `src-tauri/src/net/` | Attach keys, send requests, stream replies | Planned |
-| Files | `src-tauri/src/files/` | Fast file reading, import and export | Planned |
-| Jobs | `src-tauri/src/jobs/` | Background work with progress and cancel | Planned |
-| Python host | `src-tauri/src/python/` | Start, stop and talk to Python (desktop) | Planned |
-| Terminal | `src-tauri/src/terminal/` | Run approved commands (desktop) | Planned |
+- Runs the same code on desktop and Android, except for desktop-only modules.
+- Reads text, Markdown and basic PDFs in the background, with size limits,
+  progress and cancel. A damaged file must not crash the app.
+- Owns SQLite, the secure key store and requests that carry keys.
+- Later, on desktop, starts and stops the Python sidecar and runs approved
+  terminal commands.
 
-### Python (desktop only)
+### Advanced layer (Python, desktop only, later)
 
-| Module | Path | Purpose | Status |
-| --- | --- | --- | --- |
-| Entry point | `python/engine/main.py` | Read JSON requests, return JSON results | Planned |
-| RLM engine | `python/engine/rlm/` | Recursive AI workflows over long content | Planned |
-| Documents | `python/engine/documents/` | Extract text and data from documents | Planned |
-| Analysis | `python/engine/analysis/` | Data analysis and file generation | Planned |
-| Code runner | `python/engine/runner/` | Run generated code | Blocked: isolation design |
+- Runs as a **sidecar**: a separate program bundled with the desktop app only.
+- Handles complex documents, data analysis and file generation.
+- Runs **RLM (Recursive Language Model)** workflows. These split long content
+  into smaller pieces, call the user's connected model on them recursively and
+  combine the results, within fixed limits on depth, steps and tokens.
+- RLM is a way of using remote models. It is not a local model.
+- Never receives API keys and never opens SQLite.
 
-## 4. Data flow
-
-### Saving data (example: a note)
-
-1. The student types a note in the UI.
-2. TypeScript validates it and calls a wrapper in `src/lib/commands/`.
-3. Rust validates it again and writes it to SQLite in a transaction.
-4. Rust returns the saved record.
-5. The UI updates. If saving fails, it keeps the typed text and shows an error.
-
-SQLite is the source of truth. React state is only a temporary copy.
-
-### Adding an API key
-
-1. The user enters a key in Settings.
-2. The UI sends it to Rust once and clears the input.
-3. Rust saves it in the operating system's secure store.
-4. From then on, the UI is told only whether a key exists.
-
-### Asking the AI tutor
-
-1. The orchestrator builds the request, without a key, through an adapter.
-2. Rust checks that the address belongs to that provider, then adds the key.
-3. Rust sends the request over HTTPS and streams the reply as Tauri events.
-4. The UI shows the reply; Rust saves the finished chat to SQLite.
-5. If the AI requests a tool, the app applies the approval rules in `AGENTS.md`
-   before running it.
-
-### Running a Python task (desktop)
-
-1. TypeScript asks Rust to start a task.
-2. Rust starts the engine if needed and sends a JSON request over stdin.
-3. Python returns progress and results as JSON over stdout. Logs go to stderr.
-4. If the task needs an AI call, Python asks through the same channel. The
-   request follows the AI flow above, so Python never receives a key.
-5. Rust validates the result and stops the engine when it is idle.
-
-## 5. API routes
-
-There are **no server routes**. Tauri commands are local calls inside the app,
-not web endpoints. Outside requests go from Rust directly to the provider the
-user chose, with that user's key.
-
-| Service | Used for | Without it |
-| --- | --- | --- |
-| AI provider | Tutor and agent features | Lessons, notes and quizzes still work |
-| Search provider | Web search | Search is hidden |
-| Remote MCP server | Extra tools | Those tools are hidden |
-
-## 6. Data storage
+## 6. Storage
 
 | Data | Location |
 | --- | --- |
-| Lesson progress, quiz results, notes | SQLite |
-| Chat history, reminders, settings | SQLite |
-| Search indexes and file metadata | SQLite |
+| Chat history, notes, settings | SQLite |
+| Search indexes and document metadata | SQLite |
+| Cached model list and AI replies | SQLite |
+| Task reminders and persistent local memory (later) | SQLite |
 | API keys | Operating system's secure store |
-| Imported and generated files | App data folder, with metadata in SQLite |
+| Imported and generated files | App data folder |
 
-Proposed first tables: `lessons`, `lesson_progress`, `notes`, `quizzes`,
-`quiz_attempts`, `chats`, `messages`, `reminders`, `settings`. The final schema
-is defined by the migrations.
+- **First schema:** `chats` and `messages`. Later features add tables through
+  new migrations.
+- **Local memory** (later) holds facts and preferences the AI may reuse. Users
+  can view, edit, delete and turn it off. The app must say when it is sent to the
+  AI provider.
 
-## 7. Platform differences
+## 7. AI connectivity
 
-| Feature | Desktop | Android |
-| --- | --- | --- |
-| Lessons, notes, quizzes | Yes | Yes |
-| AI tutor with the user's key | Yes | Yes |
-| Python engine | Yes | No: fallback or "Available on desktop" |
-| Code editor | Monaco | Plain text area |
-| Terminal and local MCP servers | Yes | No |
-| Remote MCP servers | Yes | Yes |
+**First provider:** OpenRouter, behind a shared adapter interface so others can
+be added later.
+
+**Free model list**
+
+1. Rust fetches the current model list from OpenRouter.
+2. The adapter keeps models whose listed prices are all zero.
+3. The list is cached with its fetch time and refreshed when old.
+4. If fetching fails, the app shows the cached list and its age.
+
+Never hard-code the list; free models can change or disappear.
+
+**Routing and caching**
+
+- Choose a free model that fits the task and content length.
+- If a model is unavailable, try another free model within a small retry limit.
+  If a document is attached, ask for consent again first.
+- If a rate limit is reached, wait or tell the user. Never bypass limits with
+  multiple keys or accounts.
+- Never switch to a paid model without the user's approval.
+- Reuse a cached reply only for an identical request, and let users clear it.
+
+**Cost position**
+
+"Free and unlimited" is an internal UX goal: routing and caching should make
+limits less noticeable. It is not a promise. External limits still apply, and any
+API costs are borne by the user's key. The UI must say this plainly.
+
+## 8. Tool connectivity (MCP, later)
+
+The app will use the Model Context Protocol to offer workspace tools to the AI.
+
+| Tool type | Permission |
+| --- | --- |
+| Search or read files | Only in folders the user has allowed |
+| Send file content to the AI | Ask each time, under the consent rules |
+| Create, change or delete files | Ask each time and show the change |
+| Terminal commands | Ask each time and show the command; desktop only |
+| Remote MCP server | Ask before connecting and before sending data |
+
+- Allowing a folder lets tools read it locally. It is not consent to send its
+  contents to an AI provider.
+- Rust enforces folder limits; the AI's request is never trusted.
+- Users can see and withdraw permissions.
+
+## 9. Data flow
+
+**Saving data (example: a note)**
+
+1. The UI validates input and calls Rust.
+2. Rust validates it again and writes to SQLite.
+3. The saved record returns to the UI. If saving fails, the UI keeps the user's
+   text and shows an error.
+
+**Reading a document**
+
+1. The user picks a file.
+2. Rust checks its type and size, then extracts the text in the background.
+3. The UI shows the text. Nothing leaves the device.
+4. If Rust cannot read it, the UI explains why and may offer the opt-in AI path.
+
+**Sending a document to AI (opt-in)**
+
+1. The user chooses to send a document or part of it.
+2. The UI shows the exact content or pages, the provider and model, and a warning
+   about quota and possible cost.
+3. If the user agrees, the request follows the AI chat flow below.
+4. If the user declines, nothing is sent.
+
+**Adding a key**
+
+1. The UI sends the key to Rust once and clears the input.
+2. Rust saves it in the secure store and reports only whether a key exists.
+
+**AI chat**
+
+1. TypeScript selects a model and builds the request without a key.
+2. Rust checks the destination, adds the key and sends it over HTTPS.
+3. Rust streams the reply to the UI and saves the finished chat.
+
+**Python task (desktop, later)**
+
+1. TypeScript asks Rust to start a task.
+2. Rust starts the sidecar if needed and sends JSON over stdin.
+3. Python returns JSON over stdout and logs to stderr.
+4. If Python needs an AI call, it asks Rust, which adds the key. The user must
+   already have agreed to the content being sent.
+5. Rust validates the result and stops the sidecar when idle.

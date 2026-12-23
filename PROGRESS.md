@@ -1,65 +1,105 @@
 # PROGRESS.md: The Logbook
 
-Project status. Update it after every task. Rules are in `AGENTS.md`; the
-structure is in `ARCHITECTURE.md`.
+Update after every task. Rules are in `AGENTS.md`; structure is in
+`ARCHITECTURE.md`.
 
-**Last updated:** 2026-12-22
-**Phase:** Project initialization. No application code yet.
+**Last updated:** 2026-12-23
+**Current phase:** Phase 1 - App Skeleton
+**Application code:** frontend skeleton works; Rust backend not compiled
 
-## Completed features
+## Completed
 
-None.
+- [x] Core tech stack definition
+- [x] Role assignment
+- [x] Constraint mapping
+- [x] Cross-platform boundary
+- [x] First release scope
+- [x] Frontend skeleton: responsive layout for AI Chat, Notes and Documents, with
+  Tailwind CSS, shadcn/ui, and light and dark colors. Actions are disabled.
 
-Documentation completed: `AGENTS.md`, `ARCHITECTURE.md`, `PROGRESS.md`.
+## Current task
 
-## Current tasks
+1. [ ] **Initialize Tauri 2 + React + Vite.** Approved. Done when the desktop app
+   opens and the TypeScript and Rust checks pass.
+   - [x] React, Vite, Tailwind CSS and shadcn/ui; TypeScript checks pass
+   - [x] Tauri window settings and Rust startup code written
+   - [x] Rust placeholders for text, Markdown and PDF reading
+   - [ ] Compile Rust, commit `Cargo.lock` and pass the Rust checks
+   - [ ] Open the desktop app
 
-Not started. They wait for the owner's instruction.
+## Next steps (pending Owner approval)
 
-1. [ ] Scaffold the app: Tauri 2, React, TypeScript, Vite and Bun. Add a
-   `.gitignore`. Done when the desktop app opens and every TypeScript and Rust
-   check in `AGENTS.md` passes.
-2. [ ] Add base styles: Tailwind, shadcn/ui, design tokens, light and dark
-   themes. Done when the first screen works at 320 px wide.
-3. [ ] Add SQLite: Rust database module, first migration, typed wrappers. Done
-   when a saved setting survives an app restart.
-4. [ ] Build the BYOK settings screen. Done when a key can be added, replaced
-   and deleted, and never appears in logs, SQLite or the UI after saving.
+2. [ ] **Set up the Rust backend skeleton with basic IPC.** Done when the UI
+   calls a typed Rust command and shows both its result and an error.
+3. [ ] **Initialize the SQLite schema for basic chat history.** Done when a saved
+   test chat is still there after an app restart.
+
+## First release (not scheduled)
+
+- [ ] Theme setting and full accessibility check
+- [ ] Notes
+- [ ] Document Reading in Rust: text, Markdown and basic PDF
+- [ ] OpenRouter key settings and free model list
+- [ ] AI Chat
+- [ ] Opt-in sending of documents to AI, with the consent screen
+- [ ] Android build tested on a low-end phone
+
+## Later work
+
+- Python sidecar skeleton (desktop only)
+- RLM workflows, complex documents and data analysis (desktop)
+- MCP tools, code editor, terminal and web search
+- Task reminders and persistent local memory
+- Lessons and quizzes
 
 ## Known bugs
 
-None. There is no application code to test yet.
+None found in the frontend. The Rust code has not been compiled, so it may have
+errors that are not visible yet.
 
-## Risks to check early
+## Risks
 
-- A full Tauri build has not been tested, on desktop or Android. Bun, Vite,
-  React, Tailwind, TypeScript and Vitest were tested together without Node.js
-  and worked.
-- Secure key storage on Android may need native code, which needs the owner's
-  approval.
-- Bundling Python will increase the desktop download size.
+- Full Tauri builds are untested on desktop and Android. The coding environment
+  cannot reach `crates.io`, so Rust must be built elsewhere.
+- Rust PDF text extraction is untested. Quality and app size must be measured
+  before a library is chosen, including on non-English documents.
+- Secure key storage on Android may need native code and Owner approval.
+- Bundling Python increases the desktop download size.
+- Free models may change, disappear or have strict limits.
+- Some AI providers may keep prompts or use them for training. Some users may be
+  minors, so provider terms and data policies need review before AI Chat ships.
 
-## Decisions waiting for the owner
+## Decisions made by the Owner
+
+| Date | Decision |
+| --- | --- |
+| 2026-12-23 | RLM means Recursive Language Model |
+| 2026-12-23 | The app is for a global audience, not only Class 9 students |
+| 2026-12-23 | First release is only AI Chat, Notes and Document Reading |
+| 2026-12-23 | Rust handles core document reading on desktop and Android |
+| 2026-12-23 | Python is only for advanced desktop workflows |
+| 2026-12-23 | Sending documents to AI is opt-in and needs explicit consent |
+| 2026-12-23 | No accounts, feeds or posting in the first release |
+| 2026-12-23 | OpenRouter is the first AI provider |
+| 2026-12-23 | The Python sidecar moves to after the first release |
+| 2026-12-23 | Rust is compiled and tested in GitHub Actions |
+| 2026-12-23 | Keep `com.quantivelle.ailabs` and the default icon for now |
+
+## Decisions waiting for the Owner
 
 | Decision | Current assumption |
 | --- | --- |
-| Is this still the Class 9 online class platform? | Yes, with AI tools added |
-| Languages shown to students | Temporary simple English |
-| First AI provider | None chosen |
-| First web search provider | None chosen |
-| Isolation for running generated code | Feature blocked until decided |
-| Python features needed on Android | None; desktop only |
-
-## Next steps
-
-1. Owner confirms the project goal and tells the agent to begin.
-2. Complete current tasks 1 to 4 in order.
-3. Build notes, then lessons, then quizzes. These work without an API key.
-4. Add the AI tutor with the first provider.
-5. Add the Python engine, MCP, code editor and terminal on desktop.
+| Languages shown to users | Temporary simple English; no translations yet |
+| First web search provider | None chosen; not in the first release |
+| Isolation for generated code | Feature blocked |
+| Final app identifier, before the first public release | `com.quantivelle.ailabs` |
+| Custom LEDM-inspired icon | Default Tauri icon for now |
 
 ## Change log
 
 | Date | Change |
 | --- | --- |
-| 2026-12-22 | Created the three project documents and recorded the technology stack |
+| 2026-12-22 | Created the three project documents |
+| 2026-12-23 | Added roles, approval protocol, OpenRouter, RLM and MCP details |
+| 2026-12-23 | Added the global audience, first release scope, Rust-first document reading and consent rules |
+| 2026-12-23 | Added the frontend skeleton, Tauri settings and Rust placeholders |
