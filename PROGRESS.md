@@ -5,7 +5,7 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 
 **Last updated:** 2026-12-23
 **Current phase:** Phase 1 - App Skeleton
-**Application code:** frontend skeleton works; Rust backend not compiled
+**Application code:** frontend skeleton works; Rust compiles in GitHub Actions
 
 ## Completed
 
@@ -24,7 +24,8 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
    - [x] React, Vite, Tailwind CSS and shadcn/ui; TypeScript checks pass
    - [x] Tauri window settings and Rust startup code written
    - [x] Rust placeholders for text, Markdown and PDF reading
-   - [ ] Compile Rust, commit `Cargo.lock` and pass the Rust checks
+   - [x] Rust compiles and passes its checks in GitHub Actions (Linux)
+   - [ ] Commit `Cargo.lock`, then add `--locked` to the workflow
    - [ ] Open the desktop app
 
 ## Next steps (pending Owner approval)
@@ -54,13 +55,14 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 
 ## Known bugs
 
-None found in the frontend. The Rust code has not been compiled, so it may have
-errors that are not visible yet.
+None found. The desktop and Android apps have not been opened yet.
 
 ## Risks
 
-- Full Tauri builds are untested on desktop and Android. The coding environment
-  cannot reach `crates.io`, so Rust must be built elsewhere.
+- Full Tauri builds are untested on desktop and Android. Rust is checked on Linux
+  only, in GitHub Actions, because the coding environment cannot reach
+  `crates.io`.
+- Until `Cargo.lock` is committed, crate versions can change between builds.
 - Rust PDF text extraction is untested. Quality and app size must be measured
   before a library is chosen, including on non-English documents.
 - Secure key storage on Android may need native code and Owner approval.
@@ -103,3 +105,4 @@ errors that are not visible yet.
 | 2026-12-23 | Added roles, approval protocol, OpenRouter, RLM and MCP details |
 | 2026-12-23 | Added the global audience, first release scope, Rust-first document reading and consent rules |
 | 2026-12-23 | Added the frontend skeleton, Tauri settings and Rust placeholders |
+| 2026-12-23 | Added the Rust CI workflow; its first run passed |

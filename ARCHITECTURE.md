@@ -10,7 +10,8 @@ here is still planned:
 | --- | --- | --- |
 | App shell and navigation | `src/App.tsx`, `src/components/` | Built |
 | Chat, Notes and Documents screens | `src/features/` | Layout only; actions disabled |
-| Tauri window and startup | `src-tauri/` | Written, not compiled |
+| Tauri window and startup | `src-tauri/` | Compiles on Linux; not opened yet |
+| Rust checks on every push | `.github/workflows/rust-ci.yml` | Built |
 | Document reading | `src-tauri/src/documents/` | Placeholders that return an error |
 
 ## 1. Overview
@@ -78,6 +79,7 @@ says so and may offer the opt-in AI path.
 
 ```text
 /
+├── .github/workflows/  # Rust checks on every push
 ├── index.html
 ├── package.json
 ├── vite.config.ts
