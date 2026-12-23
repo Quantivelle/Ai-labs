@@ -44,7 +44,7 @@ export const text = {
       unsupported_format:
         "This file type isn't supported. Choose a .txt or .md file.",
       unsupported_location:
-        "This file's location isn't supported yet. Opening files works only on desktop for now.",
+        "This file's location isn't supported. Save a copy on this device, then try again.",
       pdf_not_ready: "PDF reading is coming soon. Choose a .txt or .md file.",
       not_utf8:
         "This file's text format isn't supported. Save it as UTF-8 in a text editor, then try again.",

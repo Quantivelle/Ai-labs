@@ -1,12 +1,13 @@
-use tauri::AppHandle;
-use tauri_plugin_dialog::DialogExt;
+use tauri::{AppHandle, Manager};
+use tauri_plugin_dialog::{DialogExt, FilePath};
+use tauri_plugin_fs::{FsExt, OpenOptions};
 
 use crate::documents::{self, Document, DocumentError};
 
 /// Lets the user pick a text or Markdown file and returns its content.
 ///
-/// Rust opens the picker, so the UI never sends a path and has no general file
-/// access. Returns `None` when the user closes the picker.
+/// Rust opens the picker, so the UI never sees a path or link and has no general
+/// file access. Returns `None` when the user closes the picker.
 #[tauri::command]
 pub async fn open_document(
     app: AppHandle,
@@ -25,18 +26,26 @@ fn pick_and_read(app: &AppHandle, filter_name: String) -> Result<Option<Document
     let picked = app
         .dialog()
         .file()
-        .add_filter(filter_name, documents::PICKER_EXTENSIONS)
+        .add_filter(filter_name, documents::PICKER_TYPES)
         .blocking_pick_file();
 
-    let Some(file) = picked else {
-        return Ok(None);
-    };
+    picked.map(|file| read_picked(app, file)).transpose()
+}
 
-    // TODO: Android returns `content://` links, which `std::fs` cannot open.
-    // Supporting them needs the Owner's decision on `tauri-plugin-fs`.
-    let path = file
-        .into_path()
-        .map_err(|_| DocumentError::UnsupportedLocation)?;
-
-    documents::read_document(&path).map(Some)
+fn read_picked(app: &AppHandle, file: FilePath) -> Result<Document, DocumentError> {
+    match file {
+        FilePath::Path(path) => documents::read_path(&path),
+        // Android returns a link that grants access to this one file only.
+        FilePath::Url(link) if link.scheme() == "content" => {
+            let name = app.path().file_name(link.as_str()).unwrap_or_default();
+            documents::read_document(name, || {
+                let mut options = OpenOptions::new();
+                options.read(true);
+                app.fs().open(link, options)
+            })
+        }
+        // Any Android app can answer the picker. Refusing `file://` links stops
+        // one from pointing at this app's private files.
+        FilePath::Url(_) => Err(DocumentError::UnsupportedLocation),
+    }
 }

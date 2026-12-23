@@ -4,7 +4,7 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 `ARCHITECTURE.md`.
 
 **Last updated:** 2026-12-23
-**Current phase:** Phase 1 - App Skeleton (step 2 in progress)
+**Current phase:** Phase 1 - App Skeleton (step 2 code complete)
 **Application code:** frontend skeleton works; Rust compiles in GitHub Actions
 
 ## Completed
@@ -15,7 +15,9 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 - [x] Cross-platform boundary
 - [x] First release scope
 - [x] Frontend skeleton: responsive layout for AI Chat, Notes and Documents, with
-  Tailwind CSS, shadcn/ui, and light and dark colors. Actions are disabled.
+  Tailwind CSS, shadcn/ui, and light and dark colors.
+- [x] Text and Markdown reading (Desktop & Android). Checked by unit tests and
+  compile checks, not yet on real devices. PDF is pending.
 
 ## Current tasks
 
@@ -28,13 +30,13 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
    - [ ] Open the desktop app
 
 2. [ ] **Connect the UI to Rust, starting with text and Markdown files.**
-   Approved. Done when a desktop user can open a file and see its text or a clear
-   error.
+   Approved. Done when a user can open a file and see its text or a clear error.
    - [x] File picker, 5 MB limit and typed command
    - [x] Document screen with error messages and long files shown in parts
    - [x] Unit tests for the Rust reader and the screen
    - [ ] Try it in the real desktop app
-   - [ ] Android support (waiting for the Owner)
+   - [x] Android `content://` links, opened read-only from Rust
+   - [ ] Try it on a real Android device
 
 ## Next steps (pending Owner approval)
 
@@ -62,15 +64,18 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 
 ## Known bugs
 
-- Android cannot open documents yet. The app shows a message instead.
+- If the file picker itself fails on Android, the plugin reports it as a
+  cancellation, so the app cannot show an error.
+- An Android app that shares a file without its extension causes an "unsupported
+  type" message.
 - Text files that are not UTF-8 are rejected with a message.
 
 The desktop and Android apps have not been opened yet, so others may exist.
 
 ## Risks
 
-- Full Tauri builds are untested on desktop and Android. Rust is checked on Linux
-  only, in GitHub Actions, because the coding environment cannot reach
+- Full Tauri builds are untested on desktop and Android. Rust is tested on Linux
+  and only compiled for Android, in GitHub Actions, because the coding environment cannot reach
   `crates.io`.
 - Until `Cargo.lock` is committed, crate versions can change between builds. The
   CI cache does not prevent this.
@@ -98,6 +103,8 @@ The desktop and Android apps have not been opened yet, so others may exist.
 | 2026-12-23 | Rust is compiled and tested in GitHub Actions |
 | 2026-12-23 | Keep `com.quantivelle.ailabs` and the default icon for now |
 | 2026-12-23 | Use `tauri-plugin-dialog` for the file picker |
+| 2026-12-23 | Use `tauri-plugin-fs` from Rust only, for the file the user picked |
+| 2026-12-23 | Owner or community testers check the real apps |
 | 2026-12-23 | Limit documents to 5 MB for now |
 | 2026-12-23 | Leave `Cargo.lock` for a later Stability phase |
 
@@ -108,7 +115,6 @@ The desktop and Android apps have not been opened yet, so others may exist.
 | Languages shown to users | Temporary simple English; no translations yet |
 | First web search provider | None chosen; not in the first release |
 | Isolation for generated code | Feature blocked |
-| Add `tauri-plugin-fs` so Android can open picked files | Not added; desktop only |
 | Final app identifier, before the first public release | `com.quantivelle.ailabs` |
 | Custom LEDM-inspired icon | Default Tauri icon for now |
 
@@ -122,3 +128,4 @@ The desktop and Android apps have not been opened yet, so others may exist.
 | 2026-12-23 | Added the frontend skeleton, Tauri settings and Rust placeholders |
 | 2026-12-23 | Added the Rust CI workflow; its first run passed |
 | 2026-12-23 | Added text and Markdown reading, from file picker to screen |
+| 2026-12-23 | Added Android file reading and an Android compile check in CI |

@@ -12,7 +12,7 @@ here is still planned:
 | Chat and Notes screens | `src/features/` | Layout only; actions disabled |
 | Document screen | `src/features/documents/` | Built for text and Markdown |
 | Rust command wrapper | `src/lib/commands/documents.ts` | Built |
-| `open_document` command | `src-tauri/src/commands/` | Built; desktop only |
+| `open_document` command | `src-tauri/src/commands/` | Built; not tried on real devices |
 | Tauri window and startup | `src-tauri/` | Compiles on Linux; not opened yet |
 | Rust checks on every push | `.github/workflows/rust-ci.yml` | Built |
 | Document reading | `src-tauri/src/documents/` | Text and Markdown built; PDF is a placeholder |
@@ -218,7 +218,7 @@ The app will use the Model Context Protocol to offer workspace tools to the AI.
 **Reading a document**
 
 1. The UI calls `open_document`. Rust opens the file picker, so the UI never
-   sends a path and has no general file access.
+   sees a path or link and has no general file access.
 2. Rust checks the type and the 5 MB limit before reading, then reads the text in
    the background.
 3. Rust returns the file name and text, or an error code such as `too_large`.
@@ -227,8 +227,10 @@ The app will use the Model Context Protocol to offer workspace tools to the AI.
 5. If Rust cannot read the file, the UI explains why. Later, it may offer the
    opt-in AI path.
 
-On Android the picker returns `content://` links, which this reader cannot open
-yet.
+**Desktop and Android differ only in how the file is opened.** Desktop returns a
+path. Android returns a `content://` link to the one chosen file, which Rust opens
+read-only through `tauri-plugin-fs`. Rust refuses every other kind of link, and no
+capability gives the UI access to that plugin.
 
 **Sending a document to AI (opt-in)**
 

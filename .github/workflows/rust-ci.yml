@@ -85,3 +85,57 @@ jobs:
         with:
           name: cargo-lock
           path: src-tauri/Cargo.lock
+
+  # Compiles the Android-only code paths. It does not build or run the app.
+  android:
+    name: Android compile check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+      ANDROID_TARGET: aarch64-linux-android
+    defaults:
+      run:
+        shell: bash
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust for Android
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --target "$ANDROID_TARGET"
+          rustup default stable
+
+      # Some crates compile C code and need the compiler from the Android NDK.
+      - name: Use the Android NDK
+        run: |
+          tools="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$tools/${ANDROID_TARGET}24-clang"
+          echo "CC_aarch64_linux_android=$tools/${ANDROID_TARGET}24-clang" >> "$GITHUB_ENV"
+          echo "AR_aarch64_linux_android=$tools/llvm-ar" >> "$GITHUB_ENV"
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+
+      # Tauri embeds dist/ at compile time, so the frontend must exist first.
+      - name: Build the frontend
+        working-directory: .
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            src-tauri/target
+          key: rust-android-${{ hashFiles('src-tauri/Cargo.toml', 'src-tauri/Cargo.lock') }}
+          restore-keys: rust-android-
+
+      - name: Compile and lint for Android (cargo clippy)
+        run: cargo clippy --target "$ANDROID_TARGET" -- -D warnings

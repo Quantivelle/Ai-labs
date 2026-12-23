@@ -2,6 +2,7 @@
 
 mod read;
 
+use std::fs::File;
 use std::io;
 use std::path::Path;
 
@@ -10,8 +11,14 @@ use serde::Serialize;
 /// Largest file the app reads, to protect devices with little memory.
 pub const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
 
-/// File types offered in the file picker.
-pub const PICKER_EXTENSIONS: &[&str] = &["txt", "md", "markdown"];
+/// File types offered in the file picker. `Format` makes the final decision.
+#[cfg(not(target_os = "android"))]
+pub const PICKER_TYPES: &[&str] = &["txt", "md", "markdown"];
+
+/// Android filters by MIME type, and some versions do not know Markdown. They
+/// report it as `application/octet-stream`, so that type must be offered too.
+#[cfg(target_os = "android")]
+pub const PICKER_TYPES: &[&str] = &["text/*", "application/octet-stream"];
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct Document {
@@ -39,23 +46,48 @@ impl From<io::Error> for DocumentError {
     }
 }
 
-/// Reads a document, choosing the reader from the file extension.
-pub fn read_document(path: &Path) -> Result<Document, DocumentError> {
-    let extension = path
-        .extension()
-        .map(|extension| extension.to_string_lossy().to_lowercase());
+#[derive(Debug, Clone, Copy)]
+enum Format {
+    Text,
+    Markdown,
+    Pdf,
+}
 
-    let text = match extension.as_deref() {
-        Some("txt") => read::read_text(path)?,
-        Some("md" | "markdown") => read::read_markdown(path)?,
-        Some("pdf") => read::read_pdf(path)?,
-        _ => return Err(DocumentError::UnsupportedFormat),
-    };
+impl Format {
+    fn from_name(name: &str) -> Option<Self> {
+        let extension = Path::new(name).extension()?.to_str()?.to_lowercase();
+        match extension.as_str() {
+            "txt" => Some(Self::Text),
+            "md" | "markdown" => Some(Self::Markdown),
+            "pdf" => Some(Self::Pdf),
+            _ => None,
+        }
+    }
+}
 
+/// Reads a document from a normal file path.
+pub fn read_path(path: &Path) -> Result<Document, DocumentError> {
     let name = path
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
+
+    read_document(name, || read::open_regular_file(path))
+}
+
+/// Reads a document from any source, such as a path or an Android link.
+///
+/// The format is checked first, so `open` never runs for unsupported files.
+pub fn read_document(
+    name: String,
+    open: impl FnOnce() -> io::Result<File>,
+) -> Result<Document, DocumentError> {
+    let format = Format::from_name(&name).ok_or(DocumentError::UnsupportedFormat)?;
+    let text = match format {
+        Format::Text => read::read_text(open()?)?,
+        Format::Markdown => read::read_markdown(open()?)?,
+        Format::Pdf => read::read_pdf()?,
+    };
 
     Ok(Document { name, text })
 }

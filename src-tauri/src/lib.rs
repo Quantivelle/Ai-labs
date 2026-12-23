@@ -15,6 +15,8 @@ pub fn run() {
             Ok(())
         })
         .plugin(tauri_plugin_dialog::init())
+        // Used only from Rust. No capability grants the UI its commands.
+        .plugin(tauri_plugin_fs::init())
         .invoke_handler(tauri::generate_handler![commands::documents::open_document])
         .run(tauri::generate_context!());
 
