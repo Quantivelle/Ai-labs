@@ -40,7 +40,6 @@ describe("App", () => {
   it.each([
     ["AI Chat", "Send"],
     ["Notes", "Save note"],
-    ["Documents", "Choose a file"],
   ])("disables the unfinished action on %s", async (label, action) => {
     await userEvent.click(screen.getByRole("button", { name: label }));
     const button = screen.getByRole<HTMLButtonElement>("button", {

@@ -4,7 +4,7 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 `ARCHITECTURE.md`.
 
 **Last updated:** 2026-12-23
-**Current phase:** Phase 1 - App Skeleton
+**Current phase:** Phase 1 - App Skeleton (step 2 in progress)
 **Application code:** frontend skeleton works; Rust compiles in GitHub Actions
 
 ## Completed
@@ -17,7 +17,7 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 - [x] Frontend skeleton: responsive layout for AI Chat, Notes and Documents, with
   Tailwind CSS, shadcn/ui, and light and dark colors. Actions are disabled.
 
-## Current task
+## Current tasks
 
 1. [ ] **Initialize Tauri 2 + React + Vite.** Approved. Done when the desktop app
    opens and the TypeScript and Rust checks pass.
@@ -25,13 +25,19 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
    - [x] Tauri window settings and Rust startup code written
    - [x] Rust placeholders for text, Markdown and PDF reading
    - [x] Rust compiles and passes its checks in GitHub Actions (Linux)
-   - [ ] Commit `Cargo.lock`, then add `--locked` to the workflow
    - [ ] Open the desktop app
+
+2. [ ] **Connect the UI to Rust, starting with text and Markdown files.**
+   Approved. Done when a desktop user can open a file and see its text or a clear
+   error.
+   - [x] File picker, 5 MB limit and typed command
+   - [x] Document screen with error messages and long files shown in parts
+   - [x] Unit tests for the Rust reader and the screen
+   - [ ] Try it in the real desktop app
+   - [ ] Android support (waiting for the Owner)
 
 ## Next steps (pending Owner approval)
 
-2. [ ] **Set up the Rust backend skeleton with basic IPC.** Done when the UI
-   calls a typed Rust command and shows both its result and an error.
 3. [ ] **Initialize the SQLite schema for basic chat history.** Done when a saved
    test chat is still there after an app restart.
 
@@ -39,7 +45,7 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 
 - [ ] Theme setting and full accessibility check
 - [ ] Notes
-- [ ] Document Reading in Rust: text, Markdown and basic PDF
+- [ ] Document Reading: basic PDF, after comparing `pdf-extract` and `lopdf`
 - [ ] OpenRouter key settings and free model list
 - [ ] AI Chat
 - [ ] Opt-in sending of documents to AI, with the consent screen
@@ -47,6 +53,7 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 
 ## Later work
 
+- Stability phase: commit `Cargo.lock` and add `--locked` to the workflow
 - Python sidecar skeleton (desktop only)
 - RLM workflows, complex documents and data analysis (desktop)
 - MCP tools, code editor, terminal and web search
@@ -55,14 +62,18 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 
 ## Known bugs
 
-None found. The desktop and Android apps have not been opened yet.
+- Android cannot open documents yet. The app shows a message instead.
+- Text files that are not UTF-8 are rejected with a message.
+
+The desktop and Android apps have not been opened yet, so others may exist.
 
 ## Risks
 
 - Full Tauri builds are untested on desktop and Android. Rust is checked on Linux
   only, in GitHub Actions, because the coding environment cannot reach
   `crates.io`.
-- Until `Cargo.lock` is committed, crate versions can change between builds.
+- Until `Cargo.lock` is committed, crate versions can change between builds. The
+  CI cache does not prevent this.
 - Rust PDF text extraction is untested. Quality and app size must be measured
   before a library is chosen, including on non-English documents.
 - Secure key storage on Android may need native code and Owner approval.
@@ -86,6 +97,9 @@ None found. The desktop and Android apps have not been opened yet.
 | 2026-12-23 | The Python sidecar moves to after the first release |
 | 2026-12-23 | Rust is compiled and tested in GitHub Actions |
 | 2026-12-23 | Keep `com.quantivelle.ailabs` and the default icon for now |
+| 2026-12-23 | Use `tauri-plugin-dialog` for the file picker |
+| 2026-12-23 | Limit documents to 5 MB for now |
+| 2026-12-23 | Leave `Cargo.lock` for a later Stability phase |
 
 ## Decisions waiting for the Owner
 
@@ -94,6 +108,7 @@ None found. The desktop and Android apps have not been opened yet.
 | Languages shown to users | Temporary simple English; no translations yet |
 | First web search provider | None chosen; not in the first release |
 | Isolation for generated code | Feature blocked |
+| Add `tauri-plugin-fs` so Android can open picked files | Not added; desktop only |
 | Final app identifier, before the first public release | `com.quantivelle.ailabs` |
 | Custom LEDM-inspired icon | Default Tauri icon for now |
 
@@ -106,3 +121,4 @@ None found. The desktop and Android apps have not been opened yet.
 | 2026-12-23 | Added the global audience, first release scope, Rust-first document reading and consent rules |
 | 2026-12-23 | Added the frontend skeleton, Tauri settings and Rust placeholders |
 | 2026-12-23 | Added the Rust CI workflow; its first run passed |
+| 2026-12-23 | Added text and Markdown reading, from file picker to screen |

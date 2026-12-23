@@ -15,7 +15,12 @@ tauri-build = { version = "2.8.1" }
 
 [dependencies]
 log = "0.4"
+serde = { version = "1.0", features = ["derive"] }
 tauri = { version = "2.13.1" }
+tauri-plugin-dialog = "2.9.0"
 tauri-plugin-log = "2"
-# TODO: Add the PDF crate here once crates can be downloaded and compiled.
+# TODO: Add the PDF crate here when PDF reading is built.
 # Compare `pdf-extract` and `lopdf` for quality and Android app size first.
+
+[dev-dependencies]
+serde_json = "1.0"
