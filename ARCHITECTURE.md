@@ -13,8 +13,9 @@ here is still planned:
 | Document screen | `src/features/documents/` | Built for text and Markdown |
 | Rust command wrapper | `src/lib/commands/documents.ts` | Built |
 | `open_document` command | `src-tauri/src/commands/` | Built; not tried on real devices |
-| Tauri window and startup | `src-tauri/` | Compiles on Linux; not opened yet |
-| Rust checks on every push | `.github/workflows/rust-ci.yml` | Built |
+| Tauri window and startup | `src-tauri/` | Starts in an Android emulator; desktop not opened yet |
+| Chat database | `src-tauri/src/db/`, `src-tauri/migrations/` | Built; not connected to the UI |
+| Checks and test APK on every push | `.github/workflows/rust-ci.yml` | Built |
 | Document reading | `src-tauri/src/documents/` | Text and Markdown built; PDF is a placeholder |
 
 ## 1. Overview
@@ -153,8 +154,15 @@ Create folders only when the first real file needs them.
 | API keys | Operating system's secure store |
 | Imported and generated files | App data folder |
 
-- **First schema:** `chats` and `messages`. Later features add tables through
-  new migrations.
+- **First schema:** `chats` and `messages`. Deleting a chat deletes its messages.
+  Later features add tables through new migrations.
+- **Location:** `database/ai-labs.db` in the app data folder. On Android it is
+  `no_backup/ai-labs.db`, so Android leaves it out of cloud backups.
+- **Not encrypted.** On desktop, other users of the same computer cannot open the
+  folder, but anyone with full access to the device can read it.
+- **Limits:** titles up to 200 characters and messages up to 1 MB. Lists are
+  loaded 50 at a time.
+- If the database cannot open, only the features that need it fail.
 - **Local memory** (later) holds facts and preferences the AI may reuse. Users
   can view, edit, delete and turn it off. The app must say when it is sent to the
   AI provider.

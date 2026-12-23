@@ -4,8 +4,8 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 `ARCHITECTURE.md`.
 
 **Last updated:** 2026-12-23
-**Current phase:** Phase 1 - App Skeleton (step 2 code complete)
-**Application code:** frontend skeleton works; Rust compiles in GitHub Actions
+**Current phase:** Phase 1 - App Skeleton (step 3 complete)
+**Application code:** the app starts in an Android emulator; no real device tested yet
 
 ## Completed
 
@@ -38,10 +38,29 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
    - [x] Android `content://` links, opened read-only from Rust
    - [ ] Try it on a real Android device
 
-## Next steps (pending Owner approval)
+3. [x] **SQLite chat history.** A saved test chat is still there after the
+   database is closed and reopened.
+   - [x] `chats` and `messages` tables, with cascading deletes
+   - [x] Commands to create, list and delete chats, and to add and list messages
+   - The UI does not use them yet. That comes with AI Chat.
 
-3. [ ] **Initialize the SQLite schema for basic chat history.** Done when a saved
-   test chat is still there after an app restart.
+4. [ ] **Test APK.** Built by GitHub Actions on every push.
+   - [x] Optimized APK for 32-bit and 64-bit phones, about 26 MB
+   - [x] Starts in an Android 14 emulator and creates its database
+   - [ ] Tried by testers on low-end phones
+
+### About the test APK
+
+**For testing only.** It has a debug signature, so it cannot go on the Play Store,
+and testers must allow installs from unknown sources.
+
+- **Get it:** open the latest "Rust CI" run in GitHub Actions while signed in to
+  GitHub, then download `ai-labs-test-<commit>.apk` under Artifacts. It is kept
+  for 14 days.
+- **Uninstall the old test app first.** Each build has a new key, so Android will
+  not update one with another. Uninstalling deletes its data.
+- **Try:** opening `.txt` and `.md` files, layout, speed and dark mode. AI Chat and
+  Notes cannot send or save yet.
 
 ## First release (not scheduled)
 
@@ -70,12 +89,12 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
   type" message.
 - Text files that are not UTF-8 are rejected with a message.
 
-The desktop and Android apps have not been opened yet, so others may exist.
+The desktop app and real phones are untested, so others may exist.
 
 ## Risks
 
-- Full Tauri builds are untested on desktop and Android. Rust is tested on Linux
-  and only compiled for Android, in GitHub Actions, because the coding environment cannot reach
+- Windows, macOS and real phones are untested. Unit tests run on Linux, and the
+  APK is only started in an emulator, in GitHub Actions, because the coding environment cannot reach
   `crates.io`.
 - Until `Cargo.lock` is committed, crate versions can change between builds. The
   CI cache does not prevent this.
@@ -106,6 +125,8 @@ The desktop and Android apps have not been opened yet, so others may exist.
 | 2026-12-23 | Use `tauri-plugin-fs` from Rust only, for the file the user picked |
 | 2026-12-23 | Owner or community testers check the real apps |
 | 2026-12-23 | Limit documents to 5 MB for now |
+| 2026-12-23 | Store chats with `rusqlite`, unencrypted, with cascading deletes |
+| 2026-12-23 | No `settings` table yet |
 | 2026-12-23 | Leave `Cargo.lock` for a later Stability phase |
 
 ## Decisions waiting for the Owner
@@ -129,3 +150,4 @@ The desktop and Android apps have not been opened yet, so others may exist.
 | 2026-12-23 | Added the Rust CI workflow; its first run passed |
 | 2026-12-23 | Added text and Markdown reading, from file picker to screen |
 | 2026-12-23 | Added Android file reading and an Android compile check in CI |
+| 2026-12-23 | Added SQLite chat history and the test APK build |

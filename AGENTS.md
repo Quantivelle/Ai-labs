@@ -15,8 +15,8 @@ file, stop and ask the Project Owner.
 - **Cost:** $0 to run. No paid services, libraries or hosting.
 - **BYOK (Bring Your Own Key):** users connect their own AI keys. Notes and
   local document reading must work without a key or internet.
-- **Status:** the frontend skeleton exists. The Rust backend compiles in
-  GitHub Actions, but the app has not been opened yet. See `PROGRESS.md`.
+- **Status:** the frontend skeleton exists. The app starts in an
+  Android emulator but is untested on real devices. See `PROGRESS.md`.
 
 ## 2. Roles
 
