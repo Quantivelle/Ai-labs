@@ -144,6 +144,8 @@ jobs:
   # so it cannot be published or update an earlier test build.
   test-apk:
     name: Build test APK
+    outputs:
+      file: ${{ steps.sign.outputs.file }}
     needs: [rust, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -186,6 +188,7 @@ jobs:
           bun run tauri android build --ci --apk --target aarch64 --target armv7 2>&1 | tee -a "$RUNNER_TEMP/build.log"
 
       - name: Sign the APK with a debug key
+        id: sign
         run: |
           tools="$ANDROID_HOME/build-tools/36.0.0"
           apk="$RUNNER_TEMP/ai-labs-test-${GITHUB_SHA::7}.apk"
@@ -195,47 +198,74 @@ jobs:
             -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/debug.keystore" --ks-pass pass:android --out "$apk" "$unsigned"
           "$tools/apksigner" verify "$apk"
-          echo "APK=$apk" >> "$GITHUB_ENV"
+          echo "path=$apk" >> "$GITHUB_OUTPUT"
+          echo "file=$(basename "$apk")" >> "$GITHUB_OUTPUT"
           abis=$("$tools/aapt2" dump badging "$apk" | grep '^native-code')
           echo "::notice title=Test APK::$(du -h "$apk" | cut -f1), $abis"
 
       - name: Save the APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: ${{ env.APK }}
+          path: ${{ steps.sign.outputs.path }}
           archive: false
           retention-days: 14
           if-no-files-found: error
 
-      # Catches a build that crashes on launch before testers download it.
-      # The emulator runs the phone APK by translating its ARM code.
-      - name: Start the APK in an emulator
-        timeout-minutes: 15
+      - name: Show the end of the log
+        if: ${{ failure() }}
         run: |
-          set -o pipefail
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          log=$(tail -c 3500 "$RUNNER_TEMP/build.log" | sed 's/\x1b\[[0-9;]*m//g; s/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::error title=End of log::$log"
+
+  # Catches a build that crashes on launch before testers download it. The
+  # emulator runs the phone APK by translating its ARM code.
+  start-apk:
+    name: Start test APK
+    needs: test-apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      APP: com.quantivelle.ailabs
+      ANDROID_AVD_HOME: ${{ github.workspace }}/avd
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.test-apk.outputs.file }}
+
+      - name: Start an emulator
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           image="system-images;android-34;google_apis;x86_64"
           sudo chmod 666 /dev/kvm
-          {
-            yes | sdkmanager "emulator" "$image" > /dev/null || true
-            echo no | avdmanager create avd --name test --package "$image" --device pixel_5
-          } 2>&1 | tee "$RUNNER_TEMP/build.log"
-          emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect &
-          timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
-          adb root && adb wait-for-device
-          app=com.quantivelle.ailabs
-          adb install "$APK"
+          mkdir -p "$ANDROID_AVD_HOME"
+          yes 2> /dev/null | "$tools/sdkmanager" "emulator" "$image" > /dev/null || true
+          echo no | "$tools/avdmanager" create avd --name test --package "$image" --device pixel_5
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/build.log" 2>&1 &
+          timeout 420 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+
+      - name: Start the app
+        run: |
+          adb root
+          adb wait-for-device
+          adb install "${{ needs.test-apk.outputs.file }}"
           adb logcat -c
-          adb shell am start -W -n "$app/.MainActivity"
+          adb shell am start -W -n "$APP/.MainActivity"
           for attempt in $(seq 1 12); do
             sleep 5
             adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
-            if adb shell cat /sdcard/screen.xml | grep -q "Ask questions using your own AI"; then found=1; break; fi
+            adb shell cat /sdcard/screen.xml > "$RUNNER_TEMP/screen.xml" || true
+            if grep -q "Ask questions using your own AI" "$RUNNER_TEMP/screen.xml"; then found=1; break; fi
           done
-          adb logcat -d -t 400 '*:E' > "$RUNNER_TEMP/build.log"
-          adb shell pidof "$app"
+          {
+            adb logcat -d '*:E' | tail -n 15
+            grep -o ' text="[^"]\+"' "$RUNNER_TEMP/screen.xml" | head -n 20
+          } > "$RUNNER_TEMP/build.log" || true
+          adb shell pidof "$APP"
           test "${found:-0}" = 1
-          adb shell ls -l "/data/data/$app/no_backup/ai-labs.db"
+          adb shell ls "/data/data/$APP/no_backup/ai-labs.db"
           echo "::notice title=Emulator::The app started, showed AI Chat and created its database."
 
       - name: Show the end of the log
