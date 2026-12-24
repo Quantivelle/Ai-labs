@@ -1,6 +1,7 @@
 //! The local SQLite database. Only this module opens it.
 
 pub mod chats;
+pub mod notes;
 
 use std::fs::DirBuilder;
 use std::io;
@@ -17,7 +18,10 @@ pub const DATABASE_FILE: &str = "no_backup/ai-labs.db";
 pub const DATABASE_FILE: &str = "database/ai-labs.db";
 
 /// Never edit a migration that has shipped. Add a new one at the end.
-const MIGRATIONS: &[&str] = &[include_str!("../../migrations/0001_create_chats.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../../migrations/0001_create_chats.sql"),
+    include_str!("../../migrations/0002_create_notes.sql"),
+];
 
 /// Sent to the UI as a code such as `not_found`. The UI owns the wording.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

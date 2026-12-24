@@ -4,7 +4,7 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 `ARCHITECTURE.md`.
 
 **Last updated:** 2026-12-23
-**Current phase:** Phase 1 - App Skeleton (step 3 complete)
+**Current phase:** Notes complete (step 4). Next: AI Chat Integration
 **Application code:** the app starts in an Android emulator; no real device tested yet
 
 ## Completed
@@ -44,7 +44,15 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
    - [x] Commands to create, list and delete chats, and to add and list messages
    - The UI does not use them yet. That comes with AI Chat.
 
-4. [ ] **Test APK.** Built by GitHub Actions on every push.
+4. [x] **Notes.** A user can write, save, find, edit and delete notes.
+   - [x] `notes` table and commands; the edit time updates by itself
+   - [x] Search in titles and text with `LIKE`; 50 notes loaded at a time
+   - [x] Confirmation before deleting a note or discarding unsaved text,
+     including with Android's Back button
+   - [x] Notice that notes stay on the device and are lost on uninstall
+   - [ ] Try it on a real Android device
+
+5. [ ] **Test APK.** Built by GitHub Actions on every push.
    - [x] Optimized APK for 32-bit and 64-bit phones, about 26 MB
    - [x] Starts in an Android 14 emulator and creates its database
    - [ ] Tried by testers on low-end phones
@@ -59,16 +67,25 @@ and testers must allow installs from unknown sources.
   for 14 days.
 - **Uninstall the old test app first.** Each build has a new key, so Android will
   not update one with another. Uninstalling deletes its data.
-- **Try:** opening `.txt` and `.md` files, layout, speed and dark mode. AI Chat and
-  Notes cannot send or save yet.
+- **Try:** writing, searching and deleting notes; Back with unsaved text; closing
+  and reopening the app; opening `.txt` and `.md` files; layout, speed and dark
+  mode. AI Chat cannot send yet.
+
+## Next phase: AI Chat Integration (needs Owner approval)
+
+Suggested order, one approval at a time:
+
+1. [ ] OpenRouter key settings, with the key kept in secure storage. Storage on
+   Android must be checked first.
+2. [ ] Free model list, loaded from OpenRouter
+3. [ ] Sending and streaming messages, saved with the existing chat commands
+4. [ ] Chat list, with confirmation before deleting a chat
 
 ## First release (not scheduled)
 
 - [ ] Theme setting and full accessibility check
-- [ ] Notes
 - [ ] Document Reading: basic PDF, after comparing `pdf-extract` and `lopdf`
-- [ ] OpenRouter key settings and free model list
-- [ ] AI Chat
+- [ ] AI Chat (see the next phase above)
 - [ ] Opt-in sending of documents to AI, with the consent screen
 - [ ] Android build tested on a low-end phone
 
@@ -88,6 +105,9 @@ and testers must allow installs from unknown sources.
 - An Android app that shares a file without its extension causes an "unsupported
   type" message.
 - Text files that are not UTF-8 are rejected with a message.
+- Note search ignores upper and lower case only for English letters. This is how
+  SQLite's `LIKE` works.
+- Unsaved note text is lost if the app is closed or Android stops it.
 
 The desktop app and real phones are untested, so others may exist.
 
@@ -127,6 +147,7 @@ The desktop app and real phones are untested, so others may exist.
 | 2026-12-23 | Limit documents to 5 MB for now |
 | 2026-12-23 | Store chats with `rusqlite`, unencrypted, with cascading deletes |
 | 2026-12-23 | No `settings` table yet |
+| 2026-12-23 | Search notes with `LIKE`; tell users notes are lost on uninstall |
 | 2026-12-23 | Leave `Cargo.lock` for a later Stability phase |
 
 ## Decisions waiting for the Owner
@@ -151,3 +172,4 @@ The desktop app and real phones are untested, so others may exist.
 | 2026-12-23 | Added text and Markdown reading, from file picker to screen |
 | 2026-12-23 | Added Android file reading and an Android compile check in CI |
 | 2026-12-23 | Added SQLite chat history and the test APK build |
+| 2026-12-23 | Added Notes: storage, search, editing and delete confirmation |

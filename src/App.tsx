@@ -17,7 +17,7 @@ export function App() {
           <ChatScreen />
         </div>
         <div className="h-full" hidden={current !== "notes"}>
-          <NotesScreen />
+          <NotesScreen onNeedsAttention={() => setCurrent("notes")} />
         </div>
         <div className="h-full" hidden={current !== "documents"}>
           <DocumentsScreen />

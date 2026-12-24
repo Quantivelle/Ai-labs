@@ -1,6 +1,7 @@
-import { CircleAlert, FolderOpen } from "lucide-react";
+import { FolderOpen } from "lucide-react";
 import { useState } from "react";
 import { AppButton } from "@/components/AppButton";
+import { ErrorNotice } from "@/components/ErrorNotice";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { DocumentReader } from "@/features/documents/DocumentReader";
@@ -62,16 +63,7 @@ export function DocumentsScreen() {
           </CardContent>
         </Card>
         {errorCode && (
-          <div
-            role="alert"
-            className="flex gap-3 rounded-md border border-destructive p-3 text-sm text-destructive"
-          >
-            <CircleAlert
-              aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0"
-            />
-            <p>{text.documents.errors[errorCode]}</p>
-          </div>
+          <ErrorNotice message={text.documents.errors[errorCode]} />
         )}
         {opened ? (
           <DocumentReader key={opened.id} document={opened.document} />

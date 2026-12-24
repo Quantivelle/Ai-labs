@@ -37,13 +37,9 @@ describe("App", () => {
     );
   });
 
-  it.each([
-    ["AI Chat", "Send"],
-    ["Notes", "Save note"],
-  ])("disables the unfinished action on %s", async (label, action) => {
-    await userEvent.click(screen.getByRole("button", { name: label }));
+  it("disables sending until AI Chat is built", () => {
     const button = screen.getByRole<HTMLButtonElement>("button", {
-      name: action,
+      name: "Send",
       description: /^Not available yet\./,
     });
     expect(button.disabled).toBe(true);

@@ -41,6 +41,11 @@ pub fn run() {
             commands::chats::list_chats,
             commands::chats::list_messages,
             commands::documents::open_document,
+            commands::notes::create_note,
+            commands::notes::delete_note,
+            commands::notes::get_note,
+            commands::notes::list_notes,
+            commands::notes::update_note,
         ])
         .run(tauri::generate_context!());
 

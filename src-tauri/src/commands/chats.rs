@@ -1,10 +1,9 @@
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use rusqlite::Connection;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
+use super::database::{now, with_database};
+use crate::db::DatabaseError;
 use crate::db::chats::{self, Chat, Message, Role};
-use crate::db::{Database, DatabaseError};
 
 #[tauri::command]
 pub async fn create_chat(app: AppHandle, title: String) -> Result<Chat, DatabaseError> {
@@ -40,23 +39,4 @@ pub async fn list_messages(
 ) -> Result<Vec<Message>, DatabaseError> {
     let work = move |db: &mut Connection| chats::list_messages(db, chat_id, before_id);
     with_database(app, work).await
-}
-
-/// Runs database work on a background thread.
-async fn with_database<T: Send + 'static>(
-    app: AppHandle,
-    work: impl FnOnce(&mut Connection) -> Result<T, DatabaseError> + Send + 'static,
-) -> Result<T, DatabaseError> {
-    tauri::async_runtime::spawn_blocking(move || app.state::<Database>().run(work))
-        .await
-        .map_err(|error| {
-            log::error!("The database task failed: {error}");
-            DatabaseError::Unavailable
-        })?
-}
-
-fn now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |time| time.as_millis() as i64)
 }
