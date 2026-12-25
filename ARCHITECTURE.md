@@ -9,7 +9,7 @@ here is still planned:
 | Part | Path | Status |
 | --- | --- | --- |
 | App shell and navigation | `src/App.tsx`, `src/components/` | Built |
-| Chat screen | `src/features/chat/` | API key settings built; sending disabled |
+| Chat screen | `src/features/chat/` | API key settings and free model list built; sending disabled |
 | Notes | `src/features/notes/`, `src-tauri/src/db/notes.rs` | Built |
 | Document screen | `src/features/documents/` | Built for text and Markdown |
 | Rust command wrapper | `src/lib/commands/` | Built |
@@ -17,6 +17,7 @@ here is still planned:
 | Tauri window and startup | `src-tauri/` | Starts in an Android emulator; desktop not opened yet |
 | Database | `src-tauri/src/db/`, `src-tauri/migrations/` | Notes in use; chats not connected to the UI |
 | API keys | `src-tauri/src/keys.rs`, `src/lib/commands/keys.ts` | Built; not tried on real devices |
+| Free models | `src-tauri/src/models.rs`, `src/lib/commands/models.ts` | Built; not tried on real devices |
 | Checks and test APK on every push | `.github/workflows/rust-ci.yml` | Built |
 | Document reading | `src-tauri/src/documents/` | Text and Markdown built; PDF is a placeholder |
 
@@ -156,7 +157,7 @@ Create folders only when the first real file needs them.
 | API keys | Operating system's secure store |
 | Imported and generated files | App data folder |
 
-- **Schema:** `chats`, `messages` and `notes`. Deleting a chat deletes its messages.
+- **Schema:** `chats`, `messages`, `notes` and `model_cache` (one row: the saved free-model list as JSON plus its fetch time). Deleting a chat deletes its messages.
   Times are whole numbers: milliseconds since 1970, UTC.
 - **Note search** uses `LIKE`, which needs no extra index or memory. Consider FTS5
   only if search becomes slow on low-end phones.
@@ -180,7 +181,7 @@ be added later.
 **Free model list**
 
 1. Rust fetches the current model list from OpenRouter.
-2. The adapter keeps models whose listed prices are all zero.
+2. Rust keeps only models listed at $0 in **every** pricing field OpenRouter returns, prompt and completion included; anything else (a tiny price, a missing price, a `-1` dynamic router) is dropped. No API key is needed to view the list, and nothing is sent.
 3. The list is cached with its fetch time and refreshed when old.
 4. If fetching fails, the app shows the cached list and its age.
 

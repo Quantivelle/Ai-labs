@@ -4,7 +4,7 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 `ARCHITECTURE.md`.
 
 **Last updated:** 2026-12-23
-**Current phase:** AI Chat Integration, part 1 (key settings) built. Next: free model list (needs Owner approval)
+**Current phase:** AI Chat Integration, parts 1-2 (key settings and free model list) built. Next: sending messages (needs Owner approval)
 **Application code:** the app starts in an Android emulator; no real device tested yet
 
 ## Completed
@@ -53,7 +53,7 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
    - [ ] Try it on a real Android device
 
 5. [ ] **Test APK.** Built by GitHub Actions on every push.
-   - [x] Optimized APK for 32-bit and 64-bit phones, about 26 MB
+   - [x] Optimized APK for 32-bit and 64-bit phones, about 38 MB
    - [x] Starts in an Android 14 emulator and creates its database
    - [ ] Tried by testers on low-end phones
 
@@ -69,7 +69,7 @@ and testers must allow installs from unknown sources.
   not update one with another. Uninstalling deletes its data.
 - **Try:** writing, searching and deleting notes; Back with unsaved text; closing
   and reopening the app; opening `.txt` and `.md` files; adding and removing an
-  OpenRouter key on AI Chat; layout, speed and dark mode. AI Chat cannot send yet.
+  OpenRouter key on AI Chat; the free model list online, offline, and on refresh; layout, speed and dark mode. AI Chat cannot send yet.
 
 ## Next phase: AI Chat Integration (needs Owner approval)
 
@@ -82,7 +82,13 @@ Suggested order, one approval at a time:
    - [x] The UI only ever learns whether a key exists, never the key itself
    - [x] If no secure store is available, memory-only for the session, with a warning
    - [ ] Tried on a real Android device or desktop
-2. [ ] Free model list, loaded from OpenRouter
+2. [x] **Free model list.** Rust fetches OpenRouter's catalog and keeps only
+   models listed at $0 in every pricing field; the list is cached in SQLite
+   for 24 hours and shown on AI Chat, with no key needed.
+   - [x] Strict all-zero filter: paid, tiny-priced and `-1` router entries never appear
+   - [x] Saved list with its date; offline refresh keeps showing the saved list
+   - [x] Manual refresh button
+   - [ ] Tried on a real Android device or desktop
 3. [ ] Sending and streaming messages, saved with the existing chat commands
 4. [ ] Chat list, with confirmation before deleting a chat
 
