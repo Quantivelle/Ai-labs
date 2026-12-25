@@ -123,17 +123,21 @@ pub fn free_models_from_json(json: &str) -> Result<Vec<FreeModel>, DatabaseError
         log::warn!("The model list was not valid JSON: {error}");
         DatabaseError::Unavailable
     })?;
-    let entries = catalog.get("data").and_then(Value::as_array).ok_or_else(|| {
-        log::warn!("The model list had no model data.");
-        DatabaseError::Unavailable
-    })?;
+    let entries = catalog
+        .get("data")
+        .and_then(Value::as_array)
+        .ok_or_else(|| {
+            log::warn!("The model list had no model data.");
+            DatabaseError::Unavailable
+        })?;
     let mut models = Vec::new();
     let mut seen = HashSet::new();
     for entry in entries {
-        if let Some(model) = free_model(entry) {
-            if seen.insert(model.id.clone()) {
-                models.push(model);
-            }
+        let Some(model) = free_model(entry) else {
+            continue;
+        };
+        if seen.insert(model.id.clone()) {
+            models.push(model);
         }
     }
     models.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));

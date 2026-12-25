@@ -1,5 +1,5 @@
-use crate::db::Database;
 use super::*;
+use crate::db::Database;
 use crate::test_support::TempFolder;
 
 fn with_cache(name: &str, test: impl FnOnce(&Connection) -> Result<(), DatabaseError>) {
@@ -28,18 +28,43 @@ fn keeps_only_models_listed_at_zero_in_every_price() {
         \"image\":\"0\",\"web_search\":\"0\",\"internal_reasoning\":\"0\"}";
     let entries = vec![
         entry("zeta/free", "Zeta", 128000, all_zero),
-        entry("alpha/free", "Alpha", 64000, "{\"prompt\":\"0\",\"completion\":\"0\"}"),
-        entry("paid", "Paid", 64000, "{\"prompt\":\"0\",\"completion\":\"0.000001\"}"),
+        entry(
+            "alpha/free",
+            "Alpha",
+            64000,
+            "{\"prompt\":\"0\",\"completion\":\"0\"}",
+        ),
+        entry(
+            "paid",
+            "Paid",
+            64000,
+            "{\"prompt\":\"0\",\"completion\":\"0.000001\"}",
+        ),
         entry(
             "per-request",
             "Per Request",
             64000,
             "{\"prompt\":\"0\",\"completion\":\"0\",\"request\":\"0.001\"}",
         ),
-        entry("tiny", "Tiny", 64000, "{\"prompt\":\"1e-9\",\"completion\":\"0\"}"),
-        entry("router", "Router", 64000, "{\"prompt\":\"-1\",\"completion\":\"-1\"}"),
+        entry(
+            "tiny",
+            "Tiny",
+            64000,
+            "{\"prompt\":\"1e-9\",\"completion\":\"0\"}",
+        ),
+        entry(
+            "router",
+            "Router",
+            64000,
+            "{\"prompt\":\"-1\",\"completion\":\"-1\"}",
+        ),
         entry("no-prices", "No Prices", 64000, "{}"),
-        entry("numeric/free", "Numeric", 32000, "{\"prompt\":0,\"completion\":0.0}"),
+        entry(
+            "numeric/free",
+            "Numeric",
+            32000,
+            "{\"prompt\":0,\"completion\":0.0}",
+        ),
     ];
     let without_pricing =
         "{\"id\":\"unpriced\",\"name\":\"Unpriced\",\"context_length\":64000}".to_string();
@@ -74,10 +99,7 @@ fn bad_catalogs_are_unavailable() {
         free_models_from_json("not json"),
         Err(DatabaseError::Unavailable)
     );
-    assert_eq!(
-        free_models_from_json("{}"),
-        Err(DatabaseError::Unavailable)
-    );
+    assert_eq!(free_models_from_json("{}"), Err(DatabaseError::Unavailable));
 }
 
 #[test]
