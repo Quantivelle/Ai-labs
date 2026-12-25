@@ -174,7 +174,10 @@ fn all_zero_pricing(pricing: &Value) -> bool {
 
 fn is_zero_price(value: &Value) -> bool {
     match value {
-        Value::String(text) => text.trim().parse::<f64>().is_ok_and(|price| price.to_bits() == 0),
+        Value::String(text) => text
+            .trim()
+            .parse::<f64>()
+            .is_ok_and(|price| price.to_bits() == 0),
         Value::Number(number) => {
             number.as_i64() == Some(0) || number.as_f64().is_some_and(|v| v.to_bits() == 0)
         }
