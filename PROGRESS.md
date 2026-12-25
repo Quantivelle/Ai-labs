@@ -4,7 +4,7 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 `ARCHITECTURE.md`.
 
 **Last updated:** 2026-12-23
-**Current phase:** Notes complete (step 4). Next: AI Chat Integration
+**Current phase:** AI Chat Integration, part 1 (key settings) built. Next: free model list (needs Owner approval)
 **Application code:** the app starts in an Android emulator; no real device tested yet
 
 ## Completed
@@ -68,15 +68,20 @@ and testers must allow installs from unknown sources.
 - **Uninstall the old test app first.** Each build has a new key, so Android will
   not update one with another. Uninstalling deletes its data.
 - **Try:** writing, searching and deleting notes; Back with unsaved text; closing
-  and reopening the app; opening `.txt` and `.md` files; layout, speed and dark
-  mode. AI Chat cannot send yet.
+  and reopening the app; opening `.txt` and `.md` files; adding and removing an
+  OpenRouter key on AI Chat; layout, speed and dark mode. AI Chat cannot send yet.
 
 ## Next phase: AI Chat Integration (needs Owner approval)
 
 Suggested order, one approval at a time:
 
-1. [ ] OpenRouter key settings, with the key kept in secure storage. Storage on
-   Android must be checked first.
+1. [x] **OpenRouter key settings.** The key is kept in the operating system's
+   secure store through Rust (`keyring-core` crates; Android Keystore-backed).
+   - [x] Add, replace and remove the key from AI Chat, with confirmation to remove
+   - [x] Reusable `InputDialog` with a masked field and show/hide button
+   - [x] The UI only ever learns whether a key exists, never the key itself
+   - [x] If no secure store is available, memory-only for the session, with a warning
+   - [ ] Tried on a real Android device or desktop
 2. [ ] Free model list, loaded from OpenRouter
 3. [ ] Sending and streaming messages, saved with the existing chat commands
 4. [ ] Chat list, with confirmation before deleting a chat
@@ -120,7 +125,10 @@ The desktop app and real phones are untested, so others may exist.
   CI cache does not prevent this.
 - Rust PDF text extraction is untested. Quality and app size must be measured
   before a library is chosen, including on non-English documents.
-- Secure key storage on Android may need native code and Owner approval.
+- Secure key storage is not yet tried on a real Android phone or desktop. On
+  Linux it needs an unlocked Secret Service (GNOME Keyring or KWallet). If
+  Android restores the app's encrypted preferences from a backup onto a new
+  phone, the old key cannot be read there and must be entered again.
 - Bundling Python increases the desktop download size.
 - Free models may change, disappear or have strict limits.
 - Some AI providers may keep prompts or use them for training. Some users may be
@@ -149,6 +157,7 @@ The desktop app and real phones are untested, so others may exist.
 | 2026-12-23 | No `settings` table yet |
 | 2026-12-23 | Search notes with `LIKE`; tell users notes are lost on uninstall |
 | 2026-12-23 | Leave `Cargo.lock` for a later Stability phase |
+| 2026-12-23 | Store API keys in the OS secure store through Rust `keyring-core` crates (Android Keystore-backed); memory-only fallback with a warning |
 
 ## Decisions waiting for the Owner
 
@@ -173,3 +182,4 @@ The desktop app and real phones are untested, so others may exist.
 | 2026-12-23 | Added Android file reading and an Android compile check in CI |
 | 2026-12-23 | Added SQLite chat history and the test APK build |
 | 2026-12-23 | Added Notes: storage, search, editing and delete confirmation |
+| 2026-12-23 | Added OpenRouter key settings: secure storage, reusable input dialog |

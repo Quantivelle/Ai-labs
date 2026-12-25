@@ -22,6 +22,21 @@ tauri = { version = "2.13.1" }
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-fs = "2.8.0"
 tauri-plugin-log = "2"
+# API keys live in the OS secure store, never in a file or the database.
+# Each store crate is only linked on its own platform.
+keyring-core = "1"
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-native-keyring-store = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-native-keyring-store = "1"
+
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
+zbus-secret-service-keyring-store = { version = "2", features = ["crypto-rust"] }
 # TODO: Add the PDF crate here when PDF reading is built.
 # Compare `pdf-extract` and `lopdf` for quality and Android app size first.
 

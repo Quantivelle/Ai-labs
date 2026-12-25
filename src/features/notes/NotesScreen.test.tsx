@@ -21,7 +21,7 @@ function mockNotes(titles: string[]) {
     ),
     searches: [] as unknown[],
     failWith: null as string | null,
-    pressBack: null as (() => void) | null,
+    pressBack: null as (() => Promise<unknown>) | null,
   };
 
   vi.stubGlobal("isTauri", true);
@@ -176,16 +176,16 @@ describe("NotesScreen", () => {
 
     await click("New note");
     await userEvent.type(title(), "Draft");
-    backend.pressBack?.();
+    await backend.pressBack?.();
     expect(screen.getByRole("alertdialog")).toBeTruthy();
     expect(onNeedsAttention).toHaveBeenCalledOnce();
-    backend.pressBack?.();
+    await backend.pressBack?.();
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(title().value).toBe("Draft");
 
     await click("Save note");
     await screen.findByText("Saved.");
-    backend.pressBack?.();
+    await backend.pressBack?.();
     expect(await screen.findByRole("button", { name: /Draft/ })).toBeTruthy();
     await waitFor(() => expect(backend.pressBack).toBeNull());
   });

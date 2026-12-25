@@ -12,6 +12,40 @@ export const text = {
     inputLabel: "Message",
     inputPlaceholder: "Type a message",
     send: "Send",
+    apiKey: {
+      heading: "OpenRouter API key",
+      notSet:
+        "Add your OpenRouter key to use AI Chat. It is saved only on this device.",
+      saved: "An OpenRouter key is saved on this device.",
+      sessionOnly:
+        "Secure storage is not available on this device. The key is kept only in memory and must be entered again when the app closes.",
+      checking: "Checking for a saved key…",
+      add: "Add API key",
+      replace: "Replace key",
+      remove: "Remove key",
+      addTitle: "Add your OpenRouter key",
+      replaceTitle: "Replace your OpenRouter key",
+      description:
+        "Paste the key from your OpenRouter account. It is sent to the app once and saved in your device's secure storage.",
+      inputLabel: "OpenRouter API key",
+      placeholder: "sk-or-v1-…",
+      show: "Show key",
+      hide: "Hide key",
+      save: "Save key",
+      cancel: "Cancel",
+      removeTitle: "Remove the API key?",
+      removeDescription:
+        "AI Chat will stop working until you add a key again. The key at OpenRouter itself is not changed.",
+      errors: {
+        invalid_input:
+          "That does not look like an API key. Paste the full key, without spaces.",
+        unavailable:
+          "The key couldn't be saved. Check that the device has free space, then try again.",
+        app_required:
+          "API keys only work in the installed app, not in a browser.",
+        unknown: "Something went wrong. Try again.",
+      },
+    },
   },
   notes: {
     name: "Notes",

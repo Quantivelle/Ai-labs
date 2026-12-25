@@ -1,6 +1,7 @@
 mod commands;
 mod db;
 mod documents;
+mod keys;
 #[cfg(test)]
 mod test_support;
 
@@ -22,6 +23,7 @@ pub fn run() {
 
             let path = app.path().app_data_dir()?.join(db::DATABASE_FILE);
             app.manage(Database::new(path));
+            app.manage(keys::KeyService::new_default());
             // Open the database early, without delaying the first screen.
             let handle = app.handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
@@ -41,6 +43,9 @@ pub fn run() {
             commands::chats::list_chats,
             commands::chats::list_messages,
             commands::documents::open_document,
+            commands::keys::delete_openrouter_key,
+            commands::keys::get_openrouter_key_status,
+            commands::keys::set_openrouter_key,
             commands::notes::create_note,
             commands::notes::delete_note,
             commands::notes::get_note,

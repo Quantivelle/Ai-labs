@@ -9,13 +9,14 @@ here is still planned:
 | Part | Path | Status |
 | --- | --- | --- |
 | App shell and navigation | `src/App.tsx`, `src/components/` | Built |
-| Chat screen | `src/features/chat/` | Layout only; sending disabled |
+| Chat screen | `src/features/chat/` | API key settings built; sending disabled |
 | Notes | `src/features/notes/`, `src-tauri/src/db/notes.rs` | Built |
 | Document screen | `src/features/documents/` | Built for text and Markdown |
 | Rust command wrapper | `src/lib/commands/` | Built |
 | `open_document` command | `src-tauri/src/commands/` | Built; not tried on real devices |
 | Tauri window and startup | `src-tauri/` | Starts in an Android emulator; desktop not opened yet |
 | Database | `src-tauri/src/db/`, `src-tauri/migrations/` | Notes in use; chats not connected to the UI |
+| API keys | `src-tauri/src/keys.rs`, `src/lib/commands/keys.ts` | Built; not tried on real devices |
 | Checks and test APK on every push | `.github/workflows/rust-ci.yml` | Built |
 | Document reading | `src-tauri/src/documents/` | Text and Markdown built; PDF is a placeholder |
 
@@ -255,7 +256,12 @@ capability gives the UI access to that plugin.
 **Adding a key**
 
 1. The UI sends the key to Rust once and clears the input.
-2. Rust saves it in the secure store and reports only whether a key exists.
+2. Rust checks the key's basic shape and saves it in the operating system's
+   secure store (`keyring-core` crates: Android Keystore, macOS Keychain,
+   Windows Credential Manager, Linux Secret Service). If no secure store is
+   available, Rust keeps the key in memory for that session only.
+3. Rust reports only whether a key exists, and whether it is in secure
+   storage or memory. The key never goes back to the UI.
 
 **AI chat**
 
