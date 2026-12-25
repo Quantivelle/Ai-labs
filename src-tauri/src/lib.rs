@@ -2,6 +2,7 @@ mod commands;
 mod db;
 mod documents;
 mod keys;
+mod models;
 #[cfg(test)]
 mod test_support;
 
@@ -46,6 +47,8 @@ pub fn run() {
             commands::keys::delete_openrouter_key,
             commands::keys::get_openrouter_key_status,
             commands::keys::set_openrouter_key,
+            commands::models::list_free_models,
+            commands::models::refresh_free_models,
             commands::notes::create_note,
             commands::notes::delete_note,
             commands::notes::get_note,

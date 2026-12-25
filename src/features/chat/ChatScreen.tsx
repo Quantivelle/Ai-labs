@@ -8,6 +8,7 @@ import { NotReadyNotice } from "@/components/NotReadyNotice";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { FreeModelsSection } from "@/features/chat/FreeModelsSection";
 import { looksLikeApiKey, useApiKey } from "@/features/chat/use-api-key";
 import type { DatabaseErrorCode } from "@/lib/commands/database";
 import { text } from "@/text/en";
@@ -115,6 +116,7 @@ export function ChatScreen() {
             </>
           )}
         </section>
+        <FreeModelsSection />
         <NotReadyNotice id="chat-not-ready" message={text.chat.notReady} />
         <p className="m-auto py-6 text-sm text-muted-foreground">
           {text.chat.empty}

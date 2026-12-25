@@ -46,6 +46,29 @@ export const text = {
         unknown: "Something went wrong. Try again.",
       },
     },
+    freeModels: {
+      heading: "Free models",
+      description:
+        "Models listed as $0 by OpenRouter. The limits set by OpenRouter still apply.",
+      loading: "Checking for a saved model list…",
+      noneYet: "No model list yet. Refresh to load it.",
+      count: (count: number) =>
+        `${count} ${count === 1 ? "model" : "models"} listed as $0.`,
+      updated: (date: string) => `Updated ${date}.`,
+      stale: "This list may be out of date.",
+      updateFailed: "Couldn't update the list. Showing the saved list.",
+      tokens: (count: number) => `${count.toLocaleString()} tokens`,
+      showMore: "Show more models",
+      refresh: "Refresh list",
+      refreshing: "Updating…",
+      errors: {
+        unavailable:
+          "The model list couldn't be loaded. Check the connection, then try Refresh.",
+        app_required:
+          "The model list only works in the installed app, not in a browser.",
+        unknown: "Something went wrong. Try Refresh again.",
+      },
+    },
   },
   notes: {
     name: "Notes",

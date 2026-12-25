@@ -18,6 +18,14 @@ function mockKeys(hasKey: boolean) {
     hasKey,
     savedKey: null as string | null,
     failWith: null as string | null,
+    models: [] as { id: string; name: string; contextLength: number }[],
+    refreshedModels: null as
+      | null
+      | {
+          id: string;
+          name: string;
+          contextLength: number;
+        }[],
   };
 
   vi.stubGlobal("isTauri", true);
@@ -39,6 +47,29 @@ function mockKeys(hasKey: boolean) {
         backend.hasKey = true;
         return { hasKey: true, storage: "secure" };
       }
+      case "list_free_models":
+        return {
+          models: backend.models,
+          fetchedAt: 1767225600000,
+          stale: false,
+          updated: false,
+        };
+      case "refresh_free_models":
+        if (backend.refreshedModels) {
+          backend.models = backend.refreshedModels;
+          return {
+            models: backend.models,
+            fetchedAt: 1767312000000,
+            stale: false,
+            updated: true,
+          };
+        }
+        return {
+          models: backend.models,
+          fetchedAt: 1767225600000,
+          stale: false,
+          updated: false,
+        };
       default:
         return Promise.reject(`unexpected command ${command}`);
     }
@@ -112,13 +143,44 @@ describe("ChatScreen API key", () => {
     expect(await screen.findByText(apiKey.notSet)).toBeTruthy();
   });
 
+  it("shows the saved free models with their count", async () => {
+    const backend = mockKeys(false);
+    backend.models = [
+      { id: "a/free", name: "Alpha", contextLength: 64000 },
+      { id: "b/free", name: "Beta", contextLength: 128000 },
+    ];
+    show();
+    expect(await screen.findByText(/2 models listed as \$0\./)).toBeTruthy();
+    expect(screen.getByText("Alpha")).toBeTruthy();
+    expect(screen.getByText("128,000 tokens")).toBeTruthy();
+  });
+
+  it("refreshes the free model list on request", async () => {
+    const backend = mockKeys(false);
+    backend.models = [{ id: "a/free", name: "Alpha", contextLength: 64000 }];
+    backend.refreshedModels = [
+      { id: "b/free", name: "Beta", contextLength: 128000 },
+    ];
+    show();
+    expect(await screen.findByText("Alpha")).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: text.chat.freeModels.refresh }),
+    );
+    expect(await screen.findByText("Beta")).toBeTruthy();
+    expect(screen.queryByText("Alpha")).toBeNull();
+  });
+
   it("keeps the dialog open and shows the error when saving fails", async () => {
     const backend = mockKeys(false);
-    backend.failWith = "unavailable";
     show();
-    // The first load fails too, so the screen explains instead of offering.
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      apiKey.errors.unavailable,
+    await userEvent.click(
+      await screen.findByRole("button", { name: apiKey.add }),
     );
+    await screen.findByText(/No model list yet/);
+    backend.failWith = "unavailable";
+    await userEvent.type(keyInput(), VALID_KEY);
+    await userEvent.click(screen.getByRole("button", { name: apiKey.save }));
+    expect(await screen.findByText(apiKey.errors.unavailable)).toBeTruthy();
+    expect(keyInput().value).toBe(VALID_KEY);
   });
 });

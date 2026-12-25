@@ -21,6 +21,7 @@ pub const DATABASE_FILE: &str = "database/ai-labs.db";
 const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0001_create_chats.sql"),
     include_str!("../../migrations/0002_create_notes.sql"),
+    include_str!("../../migrations/0003_create_model_cache.sql"),
 ];
 
 /// Sent to the UI as a code such as `not_found`. The UI owns the wording.
