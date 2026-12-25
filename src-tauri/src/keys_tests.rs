@@ -77,10 +77,7 @@ fn a_new_key_replaces_the_old_one() {
     service.set_openrouter_key(KEY).unwrap();
     let other = format!("sk-or-v1-{}", "f".repeat(64));
     service.set_openrouter_key(&other).unwrap();
-    assert_eq!(
-        service.store.get(SERVICE, ACCOUNT),
-        Ok(Some(other))
-    );
+    assert_eq!(service.store.get(SERVICE, ACCOUNT), Ok(Some(other)));
 }
 
 #[test]
@@ -96,12 +93,6 @@ fn deleting_a_key_is_safe_to_repeat() {
 fn a_broken_store_reports_unavailable() {
     let service = KeyService::with_store(Arc::new(FailingStore), KeyStorage::Secure);
     assert_eq!(service.status(), Err(KeyError::Unavailable));
-    assert_eq!(
-        service.set_openrouter_key(KEY),
-        Err(KeyError::Unavailable)
-    );
-    assert_eq!(
-        service.delete_openrouter_key(),
-        Err(KeyError::Unavailable)
-    );
+    assert_eq!(service.set_openrouter_key(KEY), Err(KeyError::Unavailable));
+    assert_eq!(service.delete_openrouter_key(), Err(KeyError::Unavailable));
 }

@@ -169,10 +169,7 @@ impl MemoryStore {
 
 impl SecretStore for MemoryStore {
     fn set(&self, service: &str, account: &str, secret: &str) -> Result<(), KeyError> {
-        let mut secrets = self
-            .secrets
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut secrets = self.secrets.lock().unwrap_or_else(PoisonError::into_inner);
         secrets.insert(
             (service.to_string(), account.to_string()),
             secret.to_string(),
@@ -181,20 +178,14 @@ impl SecretStore for MemoryStore {
     }
 
     fn get(&self, service: &str, account: &str) -> Result<Option<String>, KeyError> {
-        let secrets = self
-            .secrets
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let secrets = self.secrets.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(secrets
             .get(&(service.to_string(), account.to_string()))
             .cloned())
     }
 
     fn delete(&self, service: &str, account: &str) -> Result<(), KeyError> {
-        let mut secrets = self
-            .secrets
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let mut secrets = self.secrets.lock().unwrap_or_else(PoisonError::into_inner);
         secrets.remove(&(service.to_string(), account.to_string()));
         Ok(())
     }
@@ -218,10 +209,7 @@ impl KeyService {
     }
 
     fn with_store(store: Arc<dyn SecretStore>, storage: KeyStorage) -> Self {
-        Self {
-            store,
-            storage,
-        }
+        Self { store, storage }
     }
 
     #[cfg(test)]
@@ -256,7 +244,7 @@ fn clean_key(api_key: &str) -> Result<String, KeyError> {
     let has_space_or_control = cleaned
         .chars()
         .any(|character| character.is_whitespace() || character.is_control());
-    if length < MIN_KEY_CHARS || length > MAX_KEY_CHARS || has_space_or_control {
+    if !(MIN_KEY_CHARS..=MAX_KEY_CHARS).contains(&length) || has_space_or_control {
         Err(KeyError::InvalidInput)
     } else {
         Ok(cleaned.to_string())
