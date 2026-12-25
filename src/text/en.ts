@@ -7,11 +7,44 @@ export const text = {
     name: "AI Chat",
     heading: "AI Chat",
     description: "Ask questions using your own AI provider key.",
-    empty: "No messages yet.",
-    notReady: "This is a preview of the screen. You can't send messages yet.",
+    empty: "No messages yet. Write a message below to start.",
+    conversation: "Conversation",
+    newChat: "New chat",
     inputLabel: "Message",
     inputPlaceholder: "Type a message",
     send: "Send",
+    stop: "Stop",
+    thinking: "Thinking…",
+    replying: "Replying…",
+    you: "You",
+    assistant: "Assistant",
+    needKey: "Add your OpenRouter key above to send messages.",
+    chooseModel: "Choose a free model above to send a message.",
+    loadFailed: "Your saved messages couldn't be loaded.",
+    errors: {
+      no_key: "Add your OpenRouter key above to send messages.",
+      invalid_key: "OpenRouter didn't accept the key. Check it and try again.",
+      insufficient_credits:
+        "This key has no credits for that model. Pick another free model or check the key at OpenRouter.",
+      model_unavailable:
+        "That model is no longer available. Pick another free model above.",
+      model_not_free:
+        "That model is not listed as $0 by OpenRouter. Pick a free model above.",
+      rate_limited:
+        "OpenRouter is rate-limiting that model. Wait a moment, then try again.",
+      offline: "Couldn't reach OpenRouter. Check the connection and try again.",
+      server_error: "OpenRouter had a server error. Try again in a moment.",
+      bad_response: "OpenRouter sent an unexpected reply. Try again.",
+      too_long:
+        "That message is too long for this model. Shorten it or pick a model with more tokens.",
+      busy: "A reply is already being written.",
+      invalid_input: "Write a message first.",
+      not_found: "That chat couldn't be found.",
+      unavailable: "Something went wrong. Try again.",
+      app_required:
+        "Sending messages only works in the installed app, not in a browser.",
+      unknown: "Something went wrong. Try again.",
+    },
     apiKey: {
       heading: "OpenRouter API key",
       notSet:
@@ -49,7 +82,7 @@ export const text = {
     freeModels: {
       heading: "Free models",
       description:
-        "Models listed as $0 by OpenRouter. The limits set by OpenRouter still apply.",
+        "Models listed as $0 by OpenRouter. The limits set by OpenRouter still apply. Tap a model to use it for sending.",
       loading: "Checking for a saved model list…",
       noneYet: "No model list yet. Refresh to load it.",
       count: (count: number) =>
@@ -58,6 +91,7 @@ export const text = {
       stale: "This list may be out of date.",
       updateFailed: "Couldn't update the list. Showing the saved list.",
       tokens: (count: number) => `${count.toLocaleString()} tokens`,
+      selected: "Selected",
       showMore: "Show more models",
       refresh: "Refresh list",
       refreshing: "Updating…",

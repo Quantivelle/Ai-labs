@@ -224,6 +224,12 @@ impl KeyService {
         })
     }
 
+    /// The saved key, for Rust code that calls OpenRouter. This never
+    /// goes to the UI, into logs, or into errors.
+    pub fn get_key(&self) -> Result<Option<String>, KeyError> {
+        self.store.get(SERVICE, ACCOUNT)
+    }
+
     pub fn set_openrouter_key(&self, api_key: &str) -> Result<KeyStatus, KeyError> {
         let cleaned = clean_key(api_key)?;
         self.store.set(SERVICE, ACCOUNT, &cleaned)?;

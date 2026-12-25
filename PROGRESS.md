@@ -4,7 +4,7 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 `ARCHITECTURE.md`.
 
 **Last updated:** 2026-12-23
-**Current phase:** AI Chat Integration, parts 1-2 (key settings and free model list) built. Next: sending messages (needs Owner approval)
+**Current phase:** AI Chat Integration, parts 1-3 (key settings, free model list, sending) built. Next: chat list and deletion (needs Owner approval)
 **Application code:** the app starts in an Android emulator; no real device tested yet
 
 ## Completed
@@ -69,7 +69,7 @@ and testers must allow installs from unknown sources.
   not update one with another. Uninstalling deletes its data.
 - **Try:** writing, searching and deleting notes; Back with unsaved text; closing
   and reopening the app; opening `.txt` and `.md` files; adding and removing an
-  OpenRouter key on AI Chat; the free model list online, offline, and on refresh; layout, speed and dark mode. AI Chat cannot send yet.
+  OpenRouter key on AI Chat; the free model list online, offline, and on refresh; sending a message with a key and a chosen free model, watching the reply stream in, stopping it, and the error messages; layout, speed and dark mode.
 
 ## Next phase: AI Chat Integration (needs Owner approval)
 
@@ -89,7 +89,14 @@ Suggested order, one approval at a time:
    - [x] Saved list with its date; offline refresh keeps showing the saved list
    - [x] Manual refresh button
    - [ ] Tried on a real Android device or desktop
-3. [ ] Sending and streaming messages, saved with the existing chat commands
+3. [x] **Sending and streaming messages.** The user taps a free model,
+   types a message, and the reply streams in from OpenRouter through
+   Rust, saved to the chat history here on the device.
+   - [x] The key never leaves Rust; sending re-checks the model is on the saved $0 list
+   - [x] Recent-history window sized by a conservative character estimate
+   - [x] Thinking, streaming, stop and plain-language error states; partial replies kept
+   - [x] New chat button; the most recent chat opens on start
+   - [ ] Tried on a real Android device or desktop
 4. [ ] Chat list, with confirmation before deleting a chat
 
 ## First release (not scheduled)

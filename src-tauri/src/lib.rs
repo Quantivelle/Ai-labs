@@ -1,3 +1,4 @@
+mod chat;
 mod commands;
 mod db;
 mod documents;
@@ -25,6 +26,7 @@ pub fn run() {
             let path = app.path().app_data_dir()?.join(db::DATABASE_FILE);
             app.manage(Database::new(path));
             app.manage(keys::KeyService::new_default());
+            app.manage(chat::ActiveGeneration::new());
             // Open the database early, without delaying the first screen.
             let handle = app.handle().clone();
             tauri::async_runtime::spawn_blocking(move || {
@@ -38,6 +40,8 @@ pub fn run() {
         // Used only from Rust. No capability grants the UI its commands.
         .plugin(tauri_plugin_fs::init())
         .invoke_handler(tauri::generate_handler![
+            commands::chat::send_message,
+            commands::chat::stop_generation,
             commands::chats::add_message,
             commands::chats::create_chat,
             commands::chats::delete_chat,

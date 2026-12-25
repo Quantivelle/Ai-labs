@@ -60,6 +60,17 @@ pub fn list_cached(db: &Connection, now_ms: i64) -> Result<FreeModelList, Databa
     })
 }
 
+/// The saved free list's entry for one model, if it is listed at $0
+/// there. Sending checks this first, so a model that is not on the
+/// free list can never be used by mistake.
+pub fn cached_free_model(db: &Connection, id: &str) -> Result<Option<FreeModel>, DatabaseError> {
+    let models = match read_cache(db)? {
+        Some((models, _)) => models,
+        None => Vec::new(),
+    };
+    Ok(models.into_iter().find(|model| model.id == id))
+}
+
 /// Stores a freshly fetched catalog, or keeps the cached list when the
 /// fetch failed. Only fails when there is nothing to show.
 pub fn apply_refresh(

@@ -1,9 +1,28 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChatScreen } from "@/features/chat/ChatScreen";
 import { text } from "@/text/en";
+
+const eventHandlers = vi.hoisted(
+  () => new Map<string, (event: { payload: unknown }) => void>(),
+);
+
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: (name: string, handler: (event: { payload: unknown }) => void) => {
+    eventHandlers.set(name, handler);
+    return Promise.resolve(() => {
+      eventHandlers.delete(name);
+    });
+  },
+}));
+
+const fireEvent = (name: string, payload: unknown) => {
+  act(() => {
+    eventHandlers.get(name)?.({ payload });
+  });
+};
 
 // Split so the source never contains a whole key-shaped string.
 const VALID_KEY = [
@@ -26,6 +45,30 @@ function mockKeys(hasKey: boolean) {
           name: string;
           contextLength: number;
         }[],
+    chats: [] as {
+      id: number;
+      title: string;
+      createdAt: number;
+      updatedAt: number;
+    }[],
+    messagesByChat: {} as Record<
+      number,
+      {
+        id: number;
+        chatId: number;
+        role: string;
+        content: string;
+        createdAt: number;
+      }[]
+    >,
+    sendError: null as string | null,
+    sentTo: null as null | {
+      chatId: number | null;
+      modelId: string;
+      content: string;
+    },
+    stopCalls: 0,
+    nextChatId: 1,
   };
 
   vi.stubGlobal("isTauri", true);
@@ -70,6 +113,37 @@ function mockKeys(hasKey: boolean) {
           stale: false,
           updated: false,
         };
+      case "list_chats":
+        return backend.chats;
+      case "list_messages": {
+        const args = payload as { chatId: number };
+        return backend.messagesByChat[args.chatId] ?? [];
+      }
+      case "send_message": {
+        const args = payload as {
+          chatId: number | null;
+          modelId: string;
+          content: string;
+        };
+        backend.sentTo = args;
+        if (backend.sendError) {
+          return Promise.reject(backend.sendError);
+        }
+        const sentChatId = args.chatId ?? backend.nextChatId;
+        return {
+          chatId: sentChatId,
+          message: {
+            id: 900,
+            chatId: sentChatId,
+            role: "user",
+            content: args.content,
+            createdAt: 1767225600000,
+          },
+        };
+      }
+      case "stop_generation":
+        backend.stopCalls += 1;
+        return null;
       default:
         return Promise.reject(`unexpected command ${command}`);
     }
@@ -84,6 +158,7 @@ const apiKey = text.chat.apiKey;
 
 describe("ChatScreen API key", () => {
   afterEach(() => {
+    eventHandlers.clear();
     cleanup();
     clearMocks();
     vi.unstubAllGlobals();
@@ -182,5 +257,119 @@ describe("ChatScreen API key", () => {
     await userEvent.click(screen.getByRole("button", { name: apiKey.save }));
     expect(await screen.findByText(apiKey.errors.unavailable)).toBeTruthy();
     expect(keyInput().value).toBe(VALID_KEY);
+  });
+
+  const chatText = text.chat;
+  const messageInput = () =>
+    screen.getByLabelText<HTMLTextAreaElement>(chatText.inputLabel);
+  const pickAlpha = async () => {
+    await userEvent.click(await screen.findByRole("button", { name: /Alpha/ }));
+  };
+  const alphaBackend = (hasKey: boolean) => {
+    const backend = mockKeys(hasKey);
+    backend.models = [{ id: "a/free", name: "Alpha", contextLength: 64000 }];
+    return backend;
+  };
+
+  it("explains why sending needs a key", async () => {
+    alphaBackend(false);
+    show();
+    await pickAlpha();
+    await userEvent.type(messageInput(), "Hello");
+    expect(
+      (screen.getByRole("button", { name: chatText.send }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(screen.getByText(chatText.needKey)).toBeTruthy();
+  });
+
+  it("streams a reply and then shows the saved message", async () => {
+    const backend = alphaBackend(true);
+    show();
+    await pickAlpha();
+    await userEvent.type(messageInput(), "Hello");
+    await userEvent.click(screen.getByRole("button", { name: chatText.send }));
+    expect(await screen.findByText("Hello")).toBeTruthy();
+    expect(screen.getAllByText(chatText.thinking).length).toBeGreaterThan(0);
+    fireEvent("chat:stream", { chatId: 1, text: "Hi there" });
+    expect(await screen.findByText("Hi there")).toBeTruthy();
+    fireEvent("chat:done", {
+      chatId: 1,
+      message: {
+        id: 901,
+        chatId: 1,
+        role: "assistant",
+        content: "Hi there",
+        createdAt: 1767225600000,
+      },
+      stopped: false,
+    });
+    expect(await screen.findByText("Hi there")).toBeTruthy();
+    expect(screen.getByRole("button", { name: chatText.send })).toBeTruthy();
+    expect(backend.sentTo).toEqual({
+      chatId: null,
+      modelId: "a/free",
+      content: "Hello",
+    });
+  });
+
+  it("stops a streaming reply on request", async () => {
+    const backend = alphaBackend(true);
+    show();
+    await pickAlpha();
+    await userEvent.type(messageInput(), "Hello");
+    await userEvent.click(screen.getByRole("button", { name: chatText.send }));
+    fireEvent("chat:stream", { chatId: 1, text: "partial" });
+    await userEvent.click(
+      await screen.findByRole("button", { name: chatText.stop }),
+    );
+    expect(backend.stopCalls).toBe(1);
+  });
+
+  it("keeps the partial reply and shows the error when streaming fails", async () => {
+    alphaBackend(true);
+    show();
+    await pickAlpha();
+    await userEvent.type(messageInput(), "Hello");
+    await userEvent.click(screen.getByRole("button", { name: chatText.send }));
+    fireEvent("chat:stream", { chatId: 1, text: "partial" });
+    fireEvent("chat:error", { chatId: 1, code: "offline" });
+    expect(await screen.findByText(chatText.errors.offline)).toBeTruthy();
+    expect(screen.getByText("partial")).toBeTruthy();
+  });
+
+  it("shows the reason and keeps the draft when sending cannot start", async () => {
+    const backend = alphaBackend(true);
+    backend.sendError = "invalid_key";
+    show();
+    await pickAlpha();
+    await userEvent.type(messageInput(), "Hello");
+    await userEvent.click(screen.getByRole("button", { name: chatText.send }));
+    expect(await screen.findByText(chatText.errors.invalid_key)).toBeTruthy();
+    expect(messageInput().value).toBe("Hello");
+  });
+
+  it("opens the most recent chat and starts a new one", async () => {
+    const backend = mockKeys(true);
+    backend.chats = [
+      { id: 7, title: "Falcon meds", createdAt: 1, updatedAt: 2 },
+    ];
+    backend.messagesByChat = {
+      7: [
+        {
+          id: 50,
+          chatId: 7,
+          role: "user",
+          content: "Saved hello",
+          createdAt: 1,
+        },
+      ],
+    };
+    show();
+    expect(await screen.findByText("Saved hello")).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: chatText.newChat }),
+    );
+    expect(screen.queryByText("Saved hello")).toBeNull();
   });
 });

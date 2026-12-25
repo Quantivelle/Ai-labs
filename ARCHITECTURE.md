@@ -9,7 +9,7 @@ here is still planned:
 | Part | Path | Status |
 | --- | --- | --- |
 | App shell and navigation | `src/App.tsx`, `src/components/` | Built |
-| Chat screen | `src/features/chat/` | API key settings and free model list built; sending disabled |
+| Chat screen | `src/features/chat/` | API key settings, free model list and sending built |
 | Notes | `src/features/notes/`, `src-tauri/src/db/notes.rs` | Built |
 | Document screen | `src/features/documents/` | Built for text and Markdown |
 | Rust command wrapper | `src/lib/commands/` | Built |
@@ -18,6 +18,7 @@ here is still planned:
 | Database | `src-tauri/src/db/`, `src-tauri/migrations/` | Notes in use; chats not connected to the UI |
 | API keys | `src-tauri/src/keys.rs`, `src/lib/commands/keys.ts` | Built; not tried on real devices |
 | Free models | `src-tauri/src/models.rs`, `src/lib/commands/models.ts` | Built; not tried on real devices |
+| Chat sending | `src-tauri/src/chat.rs`, `src/lib/commands/chat.ts` | Built; not tried on real devices |
 | Checks and test APK on every push | `.github/workflows/rust-ci.yml` | Built |
 | Document reading | `src-tauri/src/documents/` | Text and Markdown built; PDF is a placeholder |
 
@@ -184,6 +185,16 @@ be added later.
 2. Rust keeps only models listed at $0 in **every** pricing field OpenRouter returns, prompt and completion included; anything else (a tiny price, a missing price, a `-1` dynamic router) is dropped. No API key is needed to view the list, and nothing is sent.
 3. The list is cached with its fetch time and refreshed when old.
 4. If fetching fails, the app shows the cached list and its age.
+
+**Sending (built in Part 3).** The user taps a free model and writes a
+message. Rust re-checks the model is on the saved $0 list, saves the
+message, and streams OpenRouter's reply (SSE) to the screen, coalesced
+to about 10 updates a second. The request carries a recent slice of
+the saved history, sized with a conservative character estimate
+(`chat.rs`). The finished or partial reply is saved as a message.
+HTTP statuses map to plain-language failures (`401` invalid key,
+`429` rate limited, …); the provider's response text is never shown.
+No model is switched automatically in Part 3.
 
 Never hard-code the list; free models can change or disappear.
 

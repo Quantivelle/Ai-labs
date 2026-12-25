@@ -37,10 +37,9 @@ describe("App", () => {
     );
   });
 
-  it("disables sending until AI Chat is built", () => {
+  it("disables sending until a key and a model are chosen", () => {
     const button = screen.getByRole<HTMLButtonElement>("button", {
       name: "Send",
-      description: /^Not available yet\./,
     });
     expect(button.disabled).toBe(true);
   });

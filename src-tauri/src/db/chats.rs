@@ -7,7 +7,7 @@ use super::DatabaseError;
 /// Rows returned at a time, so long histories stay fast on low-end devices.
 const PAGE_SIZE: u32 = 50;
 const MAX_TITLE_CHARS: usize = 200;
-const MAX_CONTENT_BYTES: usize = 1024 * 1024;
+pub(crate) const MAX_CONTENT_BYTES: usize = 1024 * 1024;
 
 const INSERT_CHAT: &str = "
     INSERT INTO chats (title, created_at, updated_at) VALUES (?1, ?2, ?2)";
@@ -43,7 +43,7 @@ pub enum Role {
 }
 
 impl Role {
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::User => "user",
             Self::Assistant => "assistant",
@@ -148,6 +148,23 @@ pub fn list_messages(
 ) -> Result<Vec<Message>, DatabaseError> {
     let mut statement = connection.prepare(LIST_MESSAGES)?;
     let rows = statement.query_map(params![chat_id, before_id, PAGE_SIZE], read_message)?;
+    let mut messages = rows.collect::<Result<Vec<_>, _>>()?;
+    messages.reverse();
+    Ok(messages)
+}
+
+/// Returns the most recent `limit` messages, oldest first. Sending
+/// picks its context window from these; the full history stays saved.
+pub fn list_recent_messages(
+    connection: &Connection,
+    chat_id: i64,
+    limit: u32,
+) -> Result<Vec<Message>, DatabaseError> {
+    let mut statement = connection.prepare(
+        "SELECT id, chat_id, role, content, created_at FROM messages
+         WHERE chat_id = ?1 ORDER BY id DESC LIMIT ?2",
+    )?;
+    let rows = statement.query_map(params![chat_id, limit], read_message)?;
     let mut messages = rows.collect::<Result<Vec<_>, _>>()?;
     messages.reverse();
     Ok(messages)

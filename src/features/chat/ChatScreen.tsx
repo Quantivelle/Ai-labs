@@ -1,24 +1,57 @@
-import { KeyRound, Send } from "lucide-react";
-import { useState } from "react";
+import { KeyRound, Send, Square } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { AppButton } from "@/components/AppButton";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { InputDialog } from "@/components/InputDialog";
-import { NotReadyNotice } from "@/components/NotReadyNotice";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { FreeModelsSection } from "@/features/chat/FreeModelsSection";
-import { looksLikeApiKey, useApiKey } from "@/features/chat/use-api-key";
+import type { ChatErrorCode } from "@/lib/commands/chat";
 import type { DatabaseErrorCode } from "@/lib/commands/database";
 import { text } from "@/text/en";
+import { FreeModelsSection } from "./FreeModelsSection";
+import { looksLikeApiKey, useApiKey } from "./use-api-key";
+import { useChat } from "./use-chat";
+import { useFreeModels } from "./use-free-models";
 
 export function ChatScreen() {
   const { status, errorCode, busy, save, remove } = useApiKey();
+  const {
+    list,
+    errorCode: modelsError,
+    busy: modelsBusy,
+    updateFailed,
+    refresh,
+  } = useFreeModels();
+  const chat = useChat();
   const [keyDialogOpen, setKeyDialogOpen] = useState(false);
   const [keyError, setKeyError] = useState<string | undefined>(undefined);
   const [removeOpen, setRemoveOpen] = useState(false);
+  const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const stickRef = useRef(true);
   const apiKey = text.chat.apiKey;
+  const chatText = text.chat;
+
+  const selectedModel =
+    list?.models.find((model) => model.id === selectedModelId) ?? null;
+  const generating = chat.phase !== "idle";
+  const canSend =
+    status?.hasKey === true &&
+    selectedModel !== null &&
+    draft.trim() !== "" &&
+    !generating;
+  const hint = generating
+    ? null
+    : status === null
+      ? null
+      : !status.hasKey
+        ? chatText.needKey
+        : selectedModel === null
+          ? chatText.chooseModel
+          : null;
 
   const submitKey = async (value: string) => {
     if (!looksLikeApiKey(value)) {
@@ -42,14 +75,48 @@ export function ChatScreen() {
       ? apiKey.errors[code]
       : apiKey.errors.unknown;
 
+  const chatErrorMessage = (code: ChatErrorCode) =>
+    chatText.errors[code] ?? chatText.errors.unknown;
+
   const confirmRemove = async () => {
     setRemoveOpen(false);
     await remove();
   };
 
+  const submitMessage = async () => {
+    if (!selectedModel || generating) {
+      return;
+    }
+    const accepted = await chat.send(draft, selectedModel.id);
+    if (accepted) {
+      setDraft("");
+    }
+  };
+
+  // Keep the newest messages in view while the user is at the bottom.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the chat values are the trigger; the work uses refs.
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (scroller && stickRef.current) {
+      scroller.scrollTop = scroller.scrollHeight;
+    }
+  }, [chat.messages, chat.streamText, chat.phase]);
+
+  const noteScrollPosition = () => {
+    const scroller = scrollRef.current;
+    if (scroller) {
+      stickRef.current =
+        scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 96;
+    }
+  };
+
   return (
     <div className="mx-auto flex h-full max-w-3xl flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 md:p-6">
+      <div
+        ref={scrollRef}
+        onScroll={noteScrollPosition}
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 md:p-6"
+      >
         <ScreenHeader
           heading={text.chat.heading}
           description={text.chat.description}
@@ -116,15 +183,99 @@ export function ChatScreen() {
             </>
           )}
         </section>
-        <FreeModelsSection />
-        <NotReadyNotice id="chat-not-ready" message={text.chat.notReady} />
-        <p className="m-auto py-6 text-sm text-muted-foreground">
-          {text.chat.empty}
-        </p>
+        <FreeModelsSection
+          list={list}
+          errorCode={modelsError}
+          busy={modelsBusy}
+          updateFailed={updateFailed}
+          onRefresh={() => void refresh()}
+          selectedId={selectedModel?.id ?? null}
+          onSelect={(id) =>
+            setSelectedModelId((previous) => (previous === id ? null : id))
+          }
+        />
+        <section
+          aria-labelledby="conversation-heading"
+          className="flex flex-col gap-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="conversation-heading" className="text-base font-semibold">
+              {chatText.conversation}
+            </h2>
+            <AppButton
+              variant="outline"
+              className="border-input focus-visible:ring-ring!"
+              onClick={chat.newChat}
+              disabled={
+                generating ||
+                (chat.chatId === null && chat.messages.length === 0)
+              }
+            >
+              {chatText.newChat}
+            </AppButton>
+          </div>
+          {chat.loadError !== null && (
+            <ErrorNotice message={chatText.loadFailed} />
+          )}
+          {chat.messages.length === 0 && !generating ? (
+            <p className="text-sm text-muted-foreground">{chatText.empty}</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {chat.messages.map((message) => (
+                <li
+                  key={message.id}
+                  className={`max-w-[85%] whitespace-pre-wrap break-words rounded-md px-3 py-2 text-sm ${
+                    message.role === "user"
+                      ? "ml-auto bg-primary text-primary-foreground"
+                      : "mr-auto bg-muted"
+                  }`}
+                >
+                  <span className="sr-only">
+                    {message.role === "user"
+                      ? `${chatText.you}: `
+                      : `${chatText.assistant}: `}
+                  </span>
+                  <span>{message.content}</span>
+                </li>
+              ))}
+              {generating && chat.streamText === "" && (
+                <li className="mr-auto max-w-[85%] rounded-md bg-muted px-3 py-2 text-sm">
+                  <span>{chatText.thinking}</span>
+                </li>
+              )}
+              {generating && chat.streamText !== "" && (
+                <li className="mr-auto max-w-[85%] whitespace-pre-wrap break-words rounded-md bg-muted px-3 py-2 text-sm">
+                  <span className="sr-only">{`${chatText.assistant}: `}</span>
+                  <span>{chat.streamText}</span>
+                  <span
+                    aria-hidden="true"
+                    className="ml-1 inline-block h-4 w-2 translate-y-0.5 animate-pulse bg-foreground/60 motion-reduce:animate-none"
+                  />
+                </li>
+              )}
+            </ul>
+          )}
+          {chat.sendError !== null && (
+            <ErrorNotice message={chatErrorMessage(chat.sendError)} />
+          )}
+          {chat.streamError !== null && (
+            <ErrorNotice message={chatErrorMessage(chat.streamError)} />
+          )}
+        </section>
       </div>
+      <p role="status" className="sr-only">
+        {generating
+          ? chat.streamText
+            ? chatText.replying
+            : chatText.thinking
+          : ""}
+      </p>
       <form
-        className="border-t border-border p-4 md:px-6"
-        onSubmit={(event) => event.preventDefault()}
+        className="border-t border-border p-4 md:p-6"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submitMessage();
+        }}
       >
         <Label htmlFor="chat-message">{text.chat.inputLabel}</Label>
         <div className="mt-2 flex items-end gap-2">
@@ -133,12 +284,42 @@ export function ChatScreen() {
             className="max-h-32 min-h-11"
             placeholder={text.chat.inputPlaceholder}
             rows={1}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            aria-describedby={hint ? "chat-send-hint" : undefined}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                void submitMessage();
+              }
+            }}
           />
-          <AppButton type="submit" disabled aria-describedby="chat-not-ready">
-            <Send aria-hidden="true" />
-            {text.chat.send}
-          </AppButton>
+          {generating ? (
+            <AppButton
+              type="button"
+              variant="outline"
+              className="border-input focus-visible:ring-ring!"
+              onClick={chat.stop}
+            >
+              <Square aria-hidden="true" />
+              {text.chat.stop}
+            </AppButton>
+          ) : (
+            <AppButton
+              type="submit"
+              disabled={!canSend}
+              aria-describedby={hint ? "chat-send-hint" : undefined}
+            >
+              <Send aria-hidden="true" />
+              {text.chat.send}
+            </AppButton>
+          )}
         </div>
+        {hint && (
+          <p id="chat-send-hint" className="mt-2 text-sm text-muted-foreground">
+            {hint}
+          </p>
+        )}
       </form>
       {keyDialogOpen && (
         <InputDialog
