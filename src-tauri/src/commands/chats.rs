@@ -21,6 +21,15 @@ pub async fn delete_chat(app: AppHandle, chat_id: i64) -> Result<(), DatabaseErr
 }
 
 #[tauri::command]
+pub async fn rename_chat(
+    app: AppHandle,
+    chat_id: i64,
+    title: String,
+) -> Result<Chat, DatabaseError> {
+    with_database(app, move |db| chats::rename_chat(db, chat_id, &title, now())).await
+}
+
+#[tauri::command]
 pub async fn add_message(
     app: AppHandle,
     chat_id: i64,

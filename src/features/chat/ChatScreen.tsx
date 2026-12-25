@@ -9,10 +9,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ChatErrorCode } from "@/lib/commands/chat";
 import type { DatabaseErrorCode } from "@/lib/commands/database";
+import { useBackButton } from "@/lib/use-back-button";
 import { text } from "@/text/en";
+import { ChatListView } from "./ChatListView";
 import { FreeModelsSection } from "./FreeModelsSection";
 import { looksLikeApiKey, useApiKey } from "./use-api-key";
 import { useChat } from "./use-chat";
+import { useChatList } from "./use-chat-list";
 import { useFreeModels } from "./use-free-models";
 
 export function ChatScreen() {
@@ -25,6 +28,13 @@ export function ChatScreen() {
     refresh,
   } = useFreeModels();
   const chat = useChat();
+  const chatList = useChatList();
+  const [view, setView] = useState<"conversation" | "list">("conversation");
+  useBackButton(() => {
+    if (view === "list") {
+      setView("conversation");
+    }
+  });
   const [keyDialogOpen, setKeyDialogOpen] = useState(false);
   const [keyError, setKeyError] = useState<string | undefined>(undefined);
   const [removeOpen, setRemoveOpen] = useState(false);
@@ -93,6 +103,26 @@ export function ChatScreen() {
     }
   };
 
+  const openChatList = () => {
+    setView("list");
+    void chatList.load();
+  };
+
+  const openChat = async (id: number) => {
+    const opened = await chat.openChat(id);
+    if (opened) {
+      setView("conversation");
+    }
+  };
+
+  const deleteChat = async (id: number) => {
+    const code = await chatList.remove(id);
+    if (code === null && id === chat.chatId) {
+      chat.closeChat();
+    }
+    return code;
+  };
+
   // Keep the newest messages in view while the user is at the bottom.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the chat values are the trigger; the work uses refs.
   useEffect(() => {
@@ -121,147 +151,182 @@ export function ChatScreen() {
           heading={text.chat.heading}
           description={text.chat.description}
         />
-        <section
-          aria-labelledby="api-key-heading"
-          className="flex flex-col gap-3 rounded-md border border-border p-4"
-        >
-          <h2
-            id="api-key-heading"
-            className="flex items-center gap-2 text-base font-semibold"
-          >
-            <KeyRound aria-hidden="true" className="size-5" />
-            {apiKey.heading}
-          </h2>
-          {errorCode !== null && status === null ? (
-            <ErrorNotice message={keyErrorMessage(errorCode)} />
-          ) : status === null ? (
-            <p className="text-sm text-muted-foreground">{apiKey.checking}</p>
-          ) : status.hasKey ? (
-            <>
-              <p className="text-sm">
-                {status.storage === "session"
-                  ? apiKey.sessionOnly
-                  : apiKey.saved}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <AppButton
-                  variant="outline"
-                  className="border-input focus-visible:ring-ring!"
-                  onClick={() => {
-                    setKeyError(undefined);
-                    setKeyDialogOpen(true);
-                  }}
-                  disabled={busy}
-                >
-                  {apiKey.replace}
-                </AppButton>
-                <AppButton
-                  variant="destructive"
-                  // The stock colors have too little contrast in dark mode.
-                  className="bg-destructive! text-background! focus-visible:ring-ring!"
-                  onClick={() => setRemoveOpen(true)}
-                  disabled={busy}
-                >
-                  {apiKey.remove}
-                </AppButton>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="text-sm">{apiKey.notSet}</p>
-              <div>
-                <AppButton
-                  onClick={() => {
-                    setKeyError(undefined);
-                    setKeyDialogOpen(true);
-                  }}
-                  disabled={busy}
-                >
-                  {apiKey.add}
-                </AppButton>
-              </div>
-            </>
-          )}
-        </section>
-        <FreeModelsSection
-          list={list}
-          errorCode={modelsError}
-          busy={modelsBusy}
-          updateFailed={updateFailed}
-          onRefresh={() => void refresh()}
-          selectedId={selectedModel?.id ?? null}
-          onSelect={(id) =>
-            setSelectedModelId((previous) => (previous === id ? null : id))
-          }
-        />
-        <section
-          aria-labelledby="conversation-heading"
-          className="flex flex-col gap-3"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h2 id="conversation-heading" className="text-base font-semibold">
-              {chatText.conversation}
-            </h2>
-            <AppButton
-              variant="outline"
-              className="border-input focus-visible:ring-ring!"
-              onClick={chat.newChat}
-              disabled={
-                generating ||
-                (chat.chatId === null && chat.messages.length === 0)
-              }
+        {view === "conversation" ? (
+          <>
+            <section
+              aria-labelledby="api-key-heading"
+              className="flex flex-col gap-3 rounded-md border border-border p-4"
             >
-              {chatText.newChat}
-            </AppButton>
-          </div>
-          {chat.loadError !== null && (
-            <ErrorNotice message={chatText.loadFailed} />
-          )}
-          {chat.messages.length === 0 && !generating ? (
-            <p className="text-sm text-muted-foreground">{chatText.empty}</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {chat.messages.map((message) => (
-                <li
-                  key={message.id}
-                  className={`max-w-[85%] whitespace-pre-wrap break-words rounded-md px-3 py-2 text-sm ${
-                    message.role === "user"
-                      ? "ml-auto bg-primary text-primary-foreground"
-                      : "mr-auto bg-muted"
-                  }`}
+              <h2
+                id="api-key-heading"
+                className="flex items-center gap-2 text-base font-semibold"
+              >
+                <KeyRound aria-hidden="true" className="size-5" />
+                {apiKey.heading}
+              </h2>
+              {errorCode !== null && status === null ? (
+                <ErrorNotice message={keyErrorMessage(errorCode)} />
+              ) : status === null ? (
+                <p className="text-sm text-muted-foreground">
+                  {apiKey.checking}
+                </p>
+              ) : status.hasKey ? (
+                <>
+                  <p className="text-sm">
+                    {status.storage === "session"
+                      ? apiKey.sessionOnly
+                      : apiKey.saved}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <AppButton
+                      variant="outline"
+                      className="border-input focus-visible:ring-ring!"
+                      onClick={() => {
+                        setKeyError(undefined);
+                        setKeyDialogOpen(true);
+                      }}
+                      disabled={busy}
+                    >
+                      {apiKey.replace}
+                    </AppButton>
+                    <AppButton
+                      variant="destructive"
+                      // The stock colors have too little contrast in dark mode.
+                      className="bg-destructive! text-background! focus-visible:ring-ring!"
+                      onClick={() => setRemoveOpen(true)}
+                      disabled={busy}
+                    >
+                      {apiKey.remove}
+                    </AppButton>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm">{apiKey.notSet}</p>
+                  <div>
+                    <AppButton
+                      onClick={() => {
+                        setKeyError(undefined);
+                        setKeyDialogOpen(true);
+                      }}
+                      disabled={busy}
+                    >
+                      {apiKey.add}
+                    </AppButton>
+                  </div>
+                </>
+              )}
+            </section>
+            <FreeModelsSection
+              list={list}
+              errorCode={modelsError}
+              busy={modelsBusy}
+              updateFailed={updateFailed}
+              onRefresh={() => void refresh()}
+              selectedId={selectedModel?.id ?? null}
+              onSelect={(id) =>
+                setSelectedModelId((previous) => (previous === id ? null : id))
+              }
+            />
+            <section
+              aria-labelledby="conversation-heading"
+              className="flex flex-col gap-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2
+                  id="conversation-heading"
+                  className="text-base font-semibold"
                 >
-                  <span className="sr-only">
-                    {message.role === "user"
-                      ? `${chatText.you}: `
-                      : `${chatText.assistant}: `}
-                  </span>
-                  <span>{message.content}</span>
-                </li>
-              ))}
-              {generating && chat.streamText === "" && (
-                <li className="mr-auto max-w-[85%] rounded-md bg-muted px-3 py-2 text-sm">
-                  <span>{chatText.thinking}</span>
-                </li>
+                  {chatText.conversation}
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  <AppButton
+                    variant="outline"
+                    className="border-input focus-visible:ring-ring!"
+                    onClick={openChatList}
+                    disabled={generating}
+                  >
+                    {chatText.allChats}
+                  </AppButton>
+                  <AppButton
+                    variant="outline"
+                    className="border-input focus-visible:ring-ring!"
+                    onClick={chat.newChat}
+                    disabled={
+                      generating ||
+                      (chat.chatId === null && chat.messages.length === 0)
+                    }
+                  >
+                    {chatText.newChat}
+                  </AppButton>
+                </div>
+              </div>
+              {chat.loadError !== null && (
+                <ErrorNotice message={chatText.loadFailed} />
               )}
-              {generating && chat.streamText !== "" && (
-                <li className="mr-auto max-w-[85%] whitespace-pre-wrap break-words rounded-md bg-muted px-3 py-2 text-sm">
-                  <span className="sr-only">{`${chatText.assistant}: `}</span>
-                  <span>{chat.streamText}</span>
-                  <span
-                    aria-hidden="true"
-                    className="ml-1 inline-block h-4 w-2 translate-y-0.5 animate-pulse bg-foreground/60 motion-reduce:animate-none"
-                  />
-                </li>
+              {chat.messages.length === 0 && !generating ? (
+                <p className="text-sm text-muted-foreground">
+                  {chatText.empty}
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {chat.messages.map((message) => (
+                    <li
+                      key={message.id}
+                      className={`max-w-[85%] whitespace-pre-wrap break-words rounded-md px-3 py-2 text-sm ${
+                        message.role === "user"
+                          ? "ml-auto bg-primary text-primary-foreground"
+                          : "mr-auto bg-muted"
+                      }`}
+                    >
+                      <span className="sr-only">
+                        {message.role === "user"
+                          ? `${chatText.you}: `
+                          : `${chatText.assistant}: `}
+                      </span>
+                      <span>{message.content}</span>
+                    </li>
+                  ))}
+                  {generating && chat.streamText === "" && (
+                    <li className="mr-auto max-w-[85%] rounded-md bg-muted px-3 py-2 text-sm">
+                      <span>{chatText.thinking}</span>
+                    </li>
+                  )}
+                  {generating && chat.streamText !== "" && (
+                    <li className="mr-auto max-w-[85%] whitespace-pre-wrap break-words rounded-md bg-muted px-3 py-2 text-sm">
+                      <span className="sr-only">{`${chatText.assistant}: `}</span>
+                      <span>{chat.streamText}</span>
+                      <span
+                        aria-hidden="true"
+                        className="ml-1 inline-block h-4 w-2 translate-y-0.5 animate-pulse bg-foreground/60 motion-reduce:animate-none"
+                      />
+                    </li>
+                  )}
+                </ul>
               )}
-            </ul>
-          )}
-          {chat.sendError !== null && (
-            <ErrorNotice message={chatErrorMessage(chat.sendError)} />
-          )}
-          {chat.streamError !== null && (
-            <ErrorNotice message={chatErrorMessage(chat.streamError)} />
-          )}
-        </section>
+              {chat.sendError !== null && (
+                <ErrorNotice message={chatErrorMessage(chat.sendError)} />
+              )}
+              {chat.streamError !== null && (
+                <ErrorNotice message={chatErrorMessage(chat.streamError)} />
+              )}
+            </section>
+          </>
+        ) : (
+          <ChatListView
+            chats={chatList.chats}
+            loadError={chatList.loadError}
+            loading={chatList.loading}
+            hasMore={chatList.hasMore}
+            openChatId={chat.chatId}
+            onBack={() => setView("conversation")}
+            onRetry={() => void chatList.load()}
+            onOpen={(id) => void openChat(id)}
+            onShowMore={() => void chatList.showMore()}
+            onRename={chatList.rename}
+            onDelete={deleteChat}
+          />
+        )}
       </div>
       <p role="status" className="sr-only">
         {generating
@@ -270,57 +335,62 @@ export function ChatScreen() {
             : chatText.thinking
           : ""}
       </p>
-      <form
-        className="border-t border-border p-4 md:p-6"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submitMessage();
-        }}
-      >
-        <Label htmlFor="chat-message">{text.chat.inputLabel}</Label>
-        <div className="mt-2 flex items-end gap-2">
-          <Textarea
-            id="chat-message"
-            className="max-h-32 min-h-11"
-            placeholder={text.chat.inputPlaceholder}
-            rows={1}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            aria-describedby={hint ? "chat-send-hint" : undefined}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                void submitMessage();
-              }
-            }}
-          />
-          {generating ? (
-            <AppButton
-              type="button"
-              variant="outline"
-              className="border-input focus-visible:ring-ring!"
-              onClick={chat.stop}
-            >
-              <Square aria-hidden="true" />
-              {text.chat.stop}
-            </AppButton>
-          ) : (
-            <AppButton
-              type="submit"
-              disabled={!canSend}
+      {view === "conversation" && (
+        <form
+          className="border-t border-border p-4 md:p-6"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submitMessage();
+          }}
+        >
+          <Label htmlFor="chat-message">{text.chat.inputLabel}</Label>
+          <div className="mt-2 flex items-end gap-2">
+            <Textarea
+              id="chat-message"
+              className="max-h-32 min-h-11"
+              placeholder={text.chat.inputPlaceholder}
+              rows={1}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
               aria-describedby={hint ? "chat-send-hint" : undefined}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void submitMessage();
+                }
+              }}
+            />
+            {generating ? (
+              <AppButton
+                type="button"
+                variant="outline"
+                className="border-input focus-visible:ring-ring!"
+                onClick={chat.stop}
+              >
+                <Square aria-hidden="true" />
+                {text.chat.stop}
+              </AppButton>
+            ) : (
+              <AppButton
+                type="submit"
+                disabled={!canSend}
+                aria-describedby={hint ? "chat-send-hint" : undefined}
+              >
+                <Send aria-hidden="true" />
+                {text.chat.send}
+              </AppButton>
+            )}
+          </div>
+          {hint && (
+            <p
+              id="chat-send-hint"
+              className="mt-2 text-sm text-muted-foreground"
             >
-              <Send aria-hidden="true" />
-              {text.chat.send}
-            </AppButton>
+              {hint}
+            </p>
           )}
-        </div>
-        {hint && (
-          <p id="chat-send-hint" className="mt-2 text-sm text-muted-foreground">
-            {hint}
-          </p>
-        )}
-      </form>
+        </form>
+      )}
       {keyDialogOpen && (
         <InputDialog
           title={status?.hasKey ? apiKey.replaceTitle : apiKey.addTitle}

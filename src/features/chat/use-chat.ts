@@ -198,6 +198,36 @@ export function useChat() {
     [appendMessage, nextTempId, setChatId],
   );
 
+  /** Opens a saved chat in place of the current conversation. */
+  const openChat = useCallback(
+    async (id: number): Promise<boolean> => {
+      const loaded = await listMessages(id, null);
+      if (!loaded.ok) {
+        setLoadError(loaded.code);
+        return false;
+      }
+      setLoadError(null);
+      setChatId(id);
+      setMessages(loaded.value);
+      setSendError(null);
+      setStreamError(null);
+      streamTextRef.current = "";
+      setStreamText("");
+      return true;
+    },
+    [setChatId],
+  );
+
+  /** Clears the open conversation, for example after it was deleted. */
+  const closeChat = useCallback(() => {
+    setChatId(null);
+    setMessages([]);
+    setSendError(null);
+    setStreamError(null);
+    streamTextRef.current = "";
+    setStreamText("");
+  }, [setChatId]);
+
   const stop = useCallback(() => {
     void stopGeneration();
   }, []);
@@ -222,5 +252,7 @@ export function useChat() {
     send,
     stop,
     newChat,
+    openChat,
+    closeChat,
   };
 }

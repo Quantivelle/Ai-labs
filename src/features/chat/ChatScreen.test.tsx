@@ -1,5 +1,5 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChatScreen } from "@/features/chat/ChatScreen";
@@ -69,6 +69,9 @@ function mockKeys(hasKey: boolean) {
     },
     stopCalls: 0,
     nextChatId: 1,
+    renameError: null as string | null,
+    deleteError: null as string | null,
+    renamedTo: null as null | { chatId: number; title: string },
   };
 
   vi.stubGlobal("isTauri", true);
@@ -113,8 +116,32 @@ function mockKeys(hasKey: boolean) {
           stale: false,
           updated: false,
         };
-      case "list_chats":
-        return backend.chats;
+      case "list_chats": {
+        const args = payload as { offset: number };
+        return backend.chats.slice(args.offset, args.offset + 50);
+      }
+      case "rename_chat": {
+        const args = payload as { chatId: number; title: string };
+        if (backend.renameError) {
+          return Promise.reject(backend.renameError);
+        }
+        const chat = backend.chats.find((item) => item.id === args.chatId);
+        if (!chat) {
+          return Promise.reject("not_found");
+        }
+        backend.renamedTo = args;
+        chat.title = args.title;
+        chat.updatedAt = 1767312000000;
+        return { ...chat };
+      }
+      case "delete_chat": {
+        const args = payload as { chatId: number };
+        if (backend.deleteError) {
+          return Promise.reject(backend.deleteError);
+        }
+        backend.chats = backend.chats.filter((item) => item.id !== args.chatId);
+        return null;
+      }
       case "list_messages": {
         const args = payload as { chatId: number };
         return backend.messagesByChat[args.chatId] ?? [];
@@ -371,5 +398,196 @@ describe("ChatScreen API key", () => {
       screen.getByRole("button", { name: chatText.newChat }),
     );
     expect(screen.queryByText("Saved hello")).toBeNull();
+  });
+
+  const twoChats = (backend: ReturnType<typeof mockKeys>) => {
+    backend.chats = [
+      { id: 7, title: "Falcon meds", createdAt: 1, updatedAt: 3 },
+      { id: 8, title: "Components", createdAt: 1, updatedAt: 2 },
+    ];
+    backend.messagesByChat = {
+      7: [
+        {
+          id: 50,
+          chatId: 7,
+          role: "user",
+          content: "Old question",
+          createdAt: 1,
+        },
+      ],
+      8: [
+        {
+          id: 51,
+          chatId: 8,
+          role: "user",
+          content: "Chip question",
+          createdAt: 1,
+        },
+      ],
+    };
+  };
+  const openList = async () => {
+    await userEvent.click(
+      screen.getByRole("button", { name: chatText.allChats }),
+    );
+  };
+
+  it("lists chats and opens the tapped one", async () => {
+    const backend = mockKeys(true);
+    twoChats(backend);
+    show();
+    expect(await screen.findByText("Old question")).toBeTruthy();
+    await openList();
+    expect(
+      await screen.findByRole("button", {
+        name: chatText.openChat("Components"),
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText("Falcon meds")).toBeTruthy();
+    expect(screen.getByText(chatText.currentlyOpen)).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: chatText.openChat("Components") }),
+    );
+    expect(await screen.findByText("Chip question")).toBeTruthy();
+    expect(screen.queryByText("Old question")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: chatText.openChat("Components") }),
+    ).toBeNull();
+  });
+
+  it("renames a chat from the list, with validation", async () => {
+    const backend = mockKeys(true);
+    twoChats(backend);
+    show();
+    expect(await screen.findByText("Old question")).toBeTruthy();
+    await openList();
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: chatText.renameChat("Falcon meds"),
+      }),
+    );
+    const input = screen.getByLabelText<HTMLInputElement>(chatText.renameLabel);
+    expect(input.value).toBe("Falcon meds");
+    await userEvent.clear(input);
+    await userEvent.type(input, "x".repeat(201));
+    await userEvent.click(
+      screen.getByRole("button", { name: chatText.renameSave }),
+    );
+    expect(await screen.findByText(chatText.renameInvalid)).toBeTruthy();
+    await userEvent.clear(input);
+    await userEvent.type(input, "Physics questions");
+    await userEvent.click(
+      screen.getByRole("button", { name: chatText.renameSave }),
+    );
+    expect(await screen.findByText("Physics questions")).toBeTruthy();
+    expect(screen.queryByLabelText(chatText.renameLabel)).toBeNull();
+    expect(backend.renamedTo).toEqual({
+      chatId: 7,
+      title: "Physics questions",
+    });
+  });
+
+  it("keeps the rename dialog open when saving fails", async () => {
+    const backend = mockKeys(true);
+    twoChats(backend);
+    backend.renameError = "unavailable";
+    show();
+    expect(await screen.findByText("Old question")).toBeTruthy();
+    await openList();
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: chatText.renameChat("Falcon meds"),
+      }),
+    );
+    const input = screen.getByLabelText<HTMLInputElement>(chatText.renameLabel);
+    await userEvent.clear(input);
+    await userEvent.type(input, "New name");
+    await userEvent.click(
+      screen.getByRole("button", { name: chatText.renameSave }),
+    );
+    expect(await screen.findByText(chatText.renameFailed)).toBeTruthy();
+    expect(input.value).toBe("New name");
+  });
+
+  it("asks before deleting and removes the chat on confirmation", async () => {
+    const backend = mockKeys(true);
+    twoChats(backend);
+    show();
+    expect(await screen.findByText("Old question")).toBeTruthy();
+    await openList();
+    const falconRow = () =>
+      screen.getByRole("button", { name: chatText.openChat("Falcon meds") });
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: chatText.deleteChat("Falcon meds"),
+      }),
+    );
+    expect(await screen.findByText(chatText.deleteChatTitle)).toBeTruthy();
+    expect(
+      screen.getByText(chatText.deleteChatDescription("Falcon meds")),
+    ).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: chatText.cancel }),
+    );
+    expect(falconRow()).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: chatText.deleteChat("Falcon meds") }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: chatText.deleteChatConfirm,
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("button", {
+          name: chatText.openChat("Falcon meds"),
+        }),
+      ).toBeNull();
+    });
+    expect(screen.getByText("Components")).toBeTruthy();
+  });
+
+  it("clears the conversation when the open chat is deleted", async () => {
+    const backend = mockKeys(true);
+    twoChats(backend);
+    show();
+    expect(await screen.findByText("Old question")).toBeTruthy();
+    await openList();
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: chatText.deleteChat("Falcon meds"),
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: chatText.deleteChatConfirm,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: chatText.backToConversation,
+      }),
+    );
+    expect(await screen.findByText(chatText.empty)).toBeTruthy();
+    expect(screen.queryByText("Old question")).toBeNull();
+  });
+
+  it("loads more chats a page at a time", async () => {
+    const backend = mockKeys(true);
+    backend.chats = Array.from({ length: 55 }, (_, index) => ({
+      id: index + 1,
+      title: `Chat ${index + 1}`,
+      createdAt: 1,
+      updatedAt: 100 - index,
+    }));
+    show();
+    await openList();
+    expect(await screen.findByText("Chat 50")).toBeTruthy();
+    expect(screen.queryByText("Chat 55")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: chatText.showMoreChats }),
+    );
+    expect(await screen.findByText("Chat 55")).toBeTruthy();
   });
 });

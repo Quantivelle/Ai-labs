@@ -9,7 +9,7 @@ here is still planned:
 | Part | Path | Status |
 | --- | --- | --- |
 | App shell and navigation | `src/App.tsx`, `src/components/` | Built |
-| Chat screen | `src/features/chat/` | API key settings, free model list and sending built |
+| Chat screen | `src/features/chat/` | API key settings, free models, sending and chat list built |
 | Notes | `src/features/notes/`, `src-tauri/src/db/notes.rs` | Built |
 | Document screen | `src/features/documents/` | Built for text and Markdown |
 | Rust command wrapper | `src/lib/commands/` | Built |
@@ -19,6 +19,7 @@ here is still planned:
 | API keys | `src-tauri/src/keys.rs`, `src/lib/commands/keys.ts` | Built; not tried on real devices |
 | Free models | `src-tauri/src/models.rs`, `src/lib/commands/models.ts` | Built; not tried on real devices |
 | Chat sending | `src-tauri/src/chat.rs`, `src/lib/commands/chat.ts` | Built; not tried on real devices |
+| Chat list | `src/features/chat/ChatListView.tsx`, `src-tauri/src/db/chats.rs` | Built; not tried on real devices |
 | Checks and test APK on every push | `.github/workflows/rust-ci.yml` | Built |
 | Document reading | `src-tauri/src/documents/` | Text and Markdown built; PDF is a placeholder |
 
@@ -195,6 +196,10 @@ the saved history, sized with a conservative character estimate
 HTTP statuses map to plain-language failures (`401` invalid key,
 `429` rate limited, …); the provider's response text is never shown.
 No model is switched automatically in Part 3.
+
+The chat screen's list view (Part 4) pages through saved chats
+(50 at a time, newest activity first) with rename and confirmed
+deletion; deleting a chat cascades to its messages in SQLite.
 
 Never hard-code the list; free models can change or disappear.
 

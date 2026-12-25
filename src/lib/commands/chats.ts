@@ -46,6 +46,18 @@ const isChatMessageList = (value: unknown): value is ChatMessage[] =>
 export const listChats = (offset: number) =>
   callDatabase("list_chats", { offset }, isChatList);
 
+/** Renames a chat. The saved chat comes back with its new title. */
+export const renameChat = (chatId: number, title: string) =>
+  callDatabase("rename_chat", { chatId, title }, isChat);
+
+/** Deletes a chat and, with it, all of its messages. */
+export const deleteChat = (chatId: number) =>
+  callDatabase(
+    "delete_chat",
+    { chatId },
+    (value): value is null => value === null,
+  );
+
 /** The latest page of a chat's messages, oldest first. */
 export const listMessages = (chatId: number, beforeId: number | null) =>
   callDatabase("list_messages", { chatId, beforeId }, isChatMessageList);

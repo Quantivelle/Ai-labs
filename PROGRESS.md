@@ -4,7 +4,7 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 `ARCHITECTURE.md`.
 
 **Last updated:** 2026-12-23
-**Current phase:** AI Chat Integration, parts 1-3 (key settings, free model list, sending) built. Next: chat list and deletion (needs Owner approval)
+**Current phase:** AI Chat Integration complete (parts 1-4 built). Next: Document Reading, step 6 (needs Owner approval)
 **Application code:** the app starts in an Android emulator; no real device tested yet
 
 ## Completed
@@ -69,7 +69,7 @@ and testers must allow installs from unknown sources.
   not update one with another. Uninstalling deletes its data.
 - **Try:** writing, searching and deleting notes; Back with unsaved text; closing
   and reopening the app; opening `.txt` and `.md` files; adding and removing an
-  OpenRouter key on AI Chat; the free model list online, offline, and on refresh; sending a message with a key and a chosen free model, watching the reply stream in, stopping it, and the error messages; layout, speed and dark mode.
+  OpenRouter key on AI Chat; the free model list online, offline, and on refresh; sending a message with a key and a chosen free model, watching the reply stream in, stopping it, and the error messages; opening, renaming and deleting chats from the chat list; layout, speed and dark mode.
 
 ## Next phase: AI Chat Integration (needs Owner approval)
 
@@ -97,7 +97,12 @@ Suggested order, one approval at a time:
    - [x] Thinking, streaming, stop and plain-language error states; partial replies kept
    - [x] New chat button; the most recent chat opens on start
    - [ ] Tried on a real Android device or desktop
-4. [ ] Chat list, with confirmation before deleting a chat
+4. [x] **Chat list and deletion.** A list view inside AI Chat shows every
+   saved chat, newest activity first; tapping one opens it.
+   - [x] Rename with the shared input dialog; the chat moves to the top
+   - [x] Delete asks first, naming the chat; messages go with it
+   - [x] 50 chats at a time with "Show more", so long lists stay light
+   - [ ] Tried on a real Android device or desktop
 
 ## First release (not scheduled)
 

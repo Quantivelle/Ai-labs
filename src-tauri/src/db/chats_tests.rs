@@ -136,3 +136,52 @@ fn lists_recent_chats_first_and_pages_long_histories() {
         })
         .unwrap();
 }
+
+#[test]
+fn renaming_a_chat_only_changes_its_title_and_time() {
+    let folder = TempFolder::new("rename");
+    open(&folder)
+        .run(|connection| {
+            let first = create_chat(connection, "First", 1)?;
+            let second = create_chat(connection, "Second", 2)?;
+            add(connection, first.id, "hello", 3);
+
+            let renamed = rename_chat(connection, first.id, "  Physics  ", 10)?;
+            assert_eq!(renamed.id, first.id);
+            assert_eq!(renamed.title, "Physics");
+            assert_eq!(renamed.created_at, 1);
+            assert_eq!(renamed.updated_at, 10);
+
+            // Renaming marks the chat freshly used, above the other.
+            let chats = list_chats(connection, 0)?;
+            assert_eq!(chats[0].title, "Physics");
+            assert_eq!(chats[1].id, second.id);
+            Ok(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn bad_titles_and_missing_chats_cannot_be_renamed() {
+    let folder = TempFolder::new("rename-bad");
+    open(&folder)
+        .run(|connection| {
+            let chat = create_chat(connection, "Keep me", 1)?;
+            assert_eq!(
+                rename_chat(connection, chat.id, "   ", 2),
+                Err(DatabaseError::InvalidInput)
+            );
+            let long = "x".repeat(MAX_TITLE_CHARS + 1);
+            assert_eq!(
+                rename_chat(connection, chat.id, &long, 2),
+                Err(DatabaseError::InvalidInput)
+            );
+            assert_eq!(
+                rename_chat(connection, 9999, "Fine name", 2),
+                Err(DatabaseError::NotFound)
+            );
+            assert_eq!(list_chats(connection, 0)?[0].title, "Keep me");
+            Ok(())
+        })
+        .unwrap();
+}

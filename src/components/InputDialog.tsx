@@ -19,8 +19,11 @@ type InputDialogProps = {
   placeholder?: string;
   confirmLabel: string;
   cancelLabel: string;
-  showLabel: string;
-  hideLabel: string;
+  /** Labels for the show/hide button; only read when `secret`. */
+  showLabel?: string;
+  hideLabel?: string;
+  /** Text the field starts with. Empty by default. */
+  initialValue?: string;
   /** Masks the input, with a show/hide button. For keys and passwords. */
   secret?: boolean;
   error?: string;
@@ -31,7 +34,8 @@ type InputDialogProps = {
 
 /**
  * A one-field dialog for settings like an API key. Render it only while it
- * is open, so each opening starts empty. While `busy`, it cannot be closed.
+ * is open, so each opening starts from `initialValue` (empty by default).
+ * While `busy`, it cannot be closed.
  */
 export function InputDialog({
   title,
@@ -45,10 +49,11 @@ export function InputDialog({
   secret = false,
   error,
   busy = false,
+  initialValue = "",
   onConfirm,
   onClose,
 }: InputDialogProps) {
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(initialValue);
   const [visible, setVisible] = useState(false);
   const inputId = useId();
   const errorId = useId();

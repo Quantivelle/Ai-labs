@@ -47,6 +47,7 @@ pub fn run() {
             commands::chats::delete_chat,
             commands::chats::list_chats,
             commands::chats::list_messages,
+            commands::chats::rename_chat,
             commands::documents::open_document,
             commands::keys::delete_openrouter_key,
             commands::keys::get_openrouter_key_status,

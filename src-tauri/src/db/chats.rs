@@ -1,5 +1,5 @@
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ValueRef};
-use rusqlite::{Connection, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
 use super::DatabaseError;
@@ -15,6 +15,10 @@ const LIST_CHATS: &str = "
     SELECT id, title, created_at, updated_at FROM chats
     ORDER BY updated_at DESC, id DESC LIMIT ?1 OFFSET ?2";
 const DELETE_CHAT: &str = "DELETE FROM chats WHERE id = ?1";
+const RENAME_CHAT: &str = "
+    UPDATE chats SET title = ?1, updated_at = max(updated_at, ?2) WHERE id = ?3";
+const READ_CHAT: &str = "
+    SELECT id, title, created_at, updated_at FROM chats WHERE id = ?1";
 // `max` keeps the order sensible if the device clock moves backwards.
 const TOUCH_CHAT: &str = "
     UPDATE chats SET updated_at = max(updated_at, ?2) WHERE id = ?1";
@@ -71,11 +75,16 @@ pub struct Message {
     pub created_at: i64,
 }
 
-pub fn create_chat(connection: &Connection, title: &str, now: i64) -> Result<Chat, DatabaseError> {
+fn clean_title(title: &str) -> Result<&str, DatabaseError> {
     let title = title.trim();
     if title.is_empty() || title.chars().count() > MAX_TITLE_CHARS {
         return Err(DatabaseError::InvalidInput);
     }
+    Ok(title)
+}
+
+pub fn create_chat(connection: &Connection, title: &str, now: i64) -> Result<Chat, DatabaseError> {
+    let title = clean_title(title)?;
 
     connection.execute(INSERT_CHAT, params![title, now])?;
     Ok(Chat {
@@ -106,6 +115,34 @@ pub fn delete_chat(connection: &Connection, chat_id: i64) -> Result<(), Database
         0 => Err(DatabaseError::NotFound),
         _ => Ok(()),
     }
+}
+
+/// Renames a chat and marks it freshly used, like any activity.
+pub fn rename_chat(
+    connection: &Connection,
+    chat_id: i64,
+    title: &str,
+    now: i64,
+) -> Result<Chat, DatabaseError> {
+    let title = clean_title(title)?;
+    if connection.execute(RENAME_CHAT, params![title, now, chat_id])? == 0 {
+        return Err(DatabaseError::NotFound);
+    }
+    read_chat(connection, chat_id)
+}
+
+fn read_chat(connection: &Connection, chat_id: i64) -> Result<Chat, DatabaseError> {
+    connection
+        .query_row(READ_CHAT, params![chat_id], |row| {
+            Ok(Chat {
+                id: row.get(0)?,
+                title: row.get(1)?,
+                created_at: row.get(2)?,
+                updated_at: row.get(3)?,
+            })
+        })
+        .optional()?
+        .ok_or(DatabaseError::NotFound)
 }
 
 pub fn add_message(
