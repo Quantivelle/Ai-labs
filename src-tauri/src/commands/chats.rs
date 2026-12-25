@@ -26,7 +26,10 @@ pub async fn rename_chat(
     chat_id: i64,
     title: String,
 ) -> Result<Chat, DatabaseError> {
-    with_database(app, move |db| chats::rename_chat(db, chat_id, &title, now())).await
+    with_database(app, move |db| {
+        chats::rename_chat(db, chat_id, &title, now())
+    })
+    .await
 }
 
 #[tauri::command]
