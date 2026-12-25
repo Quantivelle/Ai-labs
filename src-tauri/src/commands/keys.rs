@@ -3,9 +3,7 @@ use tauri::State;
 use crate::keys::{KeyError, KeyService, KeyStatus};
 
 #[tauri::command]
-pub async fn get_openrouter_key_status(
-    keys: State<'_, KeyService>,
-) -> Result<KeyStatus, KeyError> {
+pub async fn get_openrouter_key_status(keys: State<'_, KeyService>) -> Result<KeyStatus, KeyError> {
     run((*keys).clone(), KeyService::status).await
 }
 
@@ -21,9 +19,7 @@ pub async fn set_openrouter_key(
 }
 
 #[tauri::command]
-pub async fn delete_openrouter_key(
-    keys: State<'_, KeyService>,
-) -> Result<KeyStatus, KeyError> {
+pub async fn delete_openrouter_key(keys: State<'_, KeyService>) -> Result<KeyStatus, KeyError> {
     run((*keys).clone(), KeyService::delete_openrouter_key).await
 }
 

@@ -69,7 +69,9 @@ function mockNotes(titles: string[]) {
         backend.notes = notes.filter((note) => note !== found);
         return null;
       case "plugin:app|register_listener":
-        backend.pressBack = () => act(() => args.handler.onmessage({}));
+        backend.pressBack = async () => {
+          await act(() => args.handler.onmessage({}));
+        };
         return null;
       case "plugin:app|remove_listener":
         backend.pressBack = null;

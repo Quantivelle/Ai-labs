@@ -115,19 +115,19 @@ fn use_os_store() -> Result<(), keyring_core::Error> {
     {
         use android_native_keyring_store::Store;
         keyring_core::set_default_store(Store::new_with_configuration(&config)?);
-        return Ok(());
+        Ok(())
     }
     #[cfg(target_os = "macos")]
     {
         use apple_native_keyring_store::keychain::Store;
         keyring_core::set_default_store(Store::new_with_configuration(&config)?);
-        return Ok(());
+        Ok(())
     }
     #[cfg(target_os = "windows")]
     {
         use windows_native_keyring_store::Store;
         keyring_core::set_default_store(Store::new_with_configuration(&config)?);
-        return Ok(());
+        Ok(())
     }
     #[cfg(all(
         unix,
@@ -136,7 +136,7 @@ fn use_os_store() -> Result<(), keyring_core::Error> {
     {
         use zbus_secret_service_keyring_store::Store;
         keyring_core::set_default_store(Store::new_with_configuration(&config)?);
-        return Ok(());
+        Ok(())
     }
     #[cfg(not(any(
         target_os = "android",
@@ -147,9 +147,11 @@ fn use_os_store() -> Result<(), keyring_core::Error> {
             not(any(target_os = "macos", target_os = "ios", target_os = "android"))
         )
     )))]
-    Err(keyring_core::Error::NotSupportedByStore(
-        "No secure store on this platform".to_string(),
-    ))
+    {
+        Err(keyring_core::Error::NotSupportedByStore(
+            "No secure store on this platform".to_string(),
+        ))
+    }
 }
 
 /// Secrets in memory only. Used when no secure store exists, and in tests.
@@ -216,7 +218,10 @@ impl KeyService {
     }
 
     fn with_store(store: Arc<dyn SecretStore>, storage: KeyStorage) -> Self {
-        Self { store, storage }
+        Self {
+            store,
+            storage,
+        }
     }
 
     #[cfg(test)]
