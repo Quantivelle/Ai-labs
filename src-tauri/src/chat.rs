@@ -15,7 +15,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::db::chats::{self, Message, Role, MAX_CONTENT_BYTES};
+use crate::db::chats::{self, MAX_CONTENT_BYTES, Message, Role};
 use crate::db::{Database, DatabaseError};
 use crate::keys::KeyError;
 
@@ -99,7 +99,10 @@ impl ActiveGeneration {
     /// Releases the slot, but only the generation that claimed it.
     pub fn end(&self, flag: &Arc<AtomicBool>) {
         let mut slot = self.current.lock().unwrap_or_else(PoisonError::into_inner);
-        if slot.as_ref().is_some_and(|active| Arc::ptr_eq(active, flag)) {
+        if slot
+            .as_ref()
+            .is_some_and(|active| Arc::ptr_eq(active, flag))
+        {
             *slot = None;
         }
     }
@@ -280,7 +283,12 @@ pub fn read_stream<R: BufRead>(
                 };
             }
             Ok(SseLine::Ignore) => {}
-            Err(error) => return StreamOutcome { text, end: Err(error) },
+            Err(error) => {
+                return StreamOutcome {
+                    text,
+                    end: Err(error),
+                };
+            }
         }
     }
 }

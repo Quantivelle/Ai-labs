@@ -48,12 +48,12 @@ fn the_newest_message_is_always_kept() {
 #[test]
 fn stream_lines_give_text_done_or_ignore() {
     let delta = "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}";
-    assert_eq!(
-        parse_sse_line(delta),
-        Ok(SseLine::Text("Hel".to_owned()))
-    );
+    assert_eq!(parse_sse_line(delta), Ok(SseLine::Text("Hel".to_owned())));
     assert!(matches!(parse_sse_line("data: [DONE]"), Ok(SseLine::Done)));
-    assert!(matches!(parse_sse_line(": keep-alive"), Ok(SseLine::Ignore)));
+    assert!(matches!(
+        parse_sse_line(": keep-alive"),
+        Ok(SseLine::Ignore)
+    ));
     assert!(matches!(parse_sse_line(""), Ok(SseLine::Ignore)));
     let no_text = "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}";
     assert!(matches!(parse_sse_line(no_text), Ok(SseLine::Ignore)));
@@ -68,7 +68,6 @@ fn broken_stream_lines_are_bad_responses() {
     let provider_error = "data: {\"error\":{\"message\":\"boom\"}}";
     assert_eq!(parse_sse_line(provider_error), Err(ChatError::ServerError));
 }
-
 
 #[test]
 fn a_stream_is_read_to_its_end() {
@@ -109,10 +108,7 @@ fn a_broken_stream_keeps_the_partial_reply() {
 #[test]
 fn statuses_map_to_plain_failures() {
     assert_eq!(error_for_status(401), ChatError::InvalidKey);
-    assert_eq!(
-        error_for_status(402),
-        ChatError::InsufficientCredits
-    );
+    assert_eq!(error_for_status(402), ChatError::InsufficientCredits);
     assert_eq!(error_for_status(404), ChatError::ModelUnavailable);
     assert_eq!(error_for_status(429), ChatError::RateLimited);
     assert_eq!(error_for_status(503), ChatError::ServerError);
