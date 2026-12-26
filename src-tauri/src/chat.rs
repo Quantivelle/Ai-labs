@@ -158,7 +158,13 @@ pub fn document_fits(name: &str, shared: &str, question: &str, context_length: i
 pub fn document_system_line(name: &str, shared: &str) -> String {
     let name: String = name
         .chars()
-        .map(|ch| if ch == '"' || ch.is_control() { ' ' } else { ch })
+        .map(|ch| {
+            if ch == '"' || ch.is_control() {
+                ' '
+            } else {
+                ch
+            }
+        })
         .collect();
     format!(
         "The user shared a document named \"{}\". Answer their questions about it.\n\n{}",

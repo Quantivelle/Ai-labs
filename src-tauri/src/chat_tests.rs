@@ -148,7 +148,12 @@ fn a_shared_document_leads_the_context() {
 
             // Before consent the document is not in the request at all.
             let prepared = prepare_send(db, Some(chat.id), "What is this?", 4000, 2)?;
-            assert!(prepared.history.iter().all(|line| line.role != Role::System));
+            assert!(
+                prepared
+                    .history
+                    .iter()
+                    .all(|line| line.role != Role::System)
+            );
 
             crate::db::chats::share_attachment(db, chat.id, "Chapter one")?;
             let prepared = prepare_send(db, Some(chat.id), "And then?", 4000, 3)?;
@@ -160,7 +165,12 @@ fn a_shared_document_leads_the_context() {
             // Removing the document takes it back out of the request.
             crate::db::chats::remove_attachment(db, chat.id)?;
             let prepared = prepare_send(db, Some(chat.id), "Again?", 4000, 4)?;
-            assert!(prepared.history.iter().all(|line| line.role != Role::System));
+            assert!(
+                prepared
+                    .history
+                    .iter()
+                    .all(|line| line.role != Role::System)
+            );
             Ok(())
         })
         .unwrap();

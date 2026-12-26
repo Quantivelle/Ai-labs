@@ -209,7 +209,7 @@ pub fn get_attachment(
     connection: &Connection,
     chat_id: i64,
 ) -> Result<Option<Attachment>, DatabaseError> {
-    connection
+    Ok(connection
         .query_row(READ_ATTACHMENT, params![chat_id], |row| {
             Ok(Attachment {
                 name: row.get(0)?,
@@ -217,7 +217,7 @@ pub fn get_attachment(
                 shared_text: row.get(2)?,
             })
         })
-        .optional()
+        .optional()?)
 }
 
 /// Records the exact document prefix the user consented to share. It must

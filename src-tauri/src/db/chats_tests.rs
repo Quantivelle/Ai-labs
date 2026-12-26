@@ -194,8 +194,7 @@ fn a_document_chat_keeps_its_document_through_consent_and_removal() {
 
     let chat = database
         .run(|connection| {
-            let chat =
-                create_chat_with_document(connection, " book.pdf ", "Chapter one text", 1)?;
+            let chat = create_chat_with_document(connection, " book.pdf ", "Chapter one text", 1)?;
             assert_eq!(chat.title, "book.pdf");
 
             let attachment = get_attachment(connection, chat.id)?.unwrap();
