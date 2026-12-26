@@ -9,6 +9,12 @@ src-tauri/gen/
 # Python
 .venv/
 __pycache__/
+sidecar-dist/
+build/
+*.spec
+
+# Built sidecar binaries (see sidecar/build.sh)
+src-tauri/binaries/
 
 # Secrets and user data
 .env

@@ -79,6 +79,16 @@ jobs:
         if: ${{ !cancelled() }}
         run: cargo test
 
+      - name: Test the Python sidecar
+        run: python3 -m unittest discover -s sidecar
+
+      - name: Build the sidecar binary (smoke test)
+        run: |
+          python3 -m venv /tmp/sidecar-venv
+          /tmp/sidecar-venv/bin/pip install pyinstaller
+          /tmp/sidecar-venv/bin/pyinstaller --onefile --clean --name ai-labs-sidecar-x86_64-unknown-linux-gnu --distpath sidecar-dist sidecar/main.py
+          printf '{"id":1,"method":"ping"}\n' | timeout 30 sidecar-dist/ai-labs-sidecar-x86_64-unknown-linux-gnu | grep -q '"pong": true'
+
       - name: Save Cargo.lock
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

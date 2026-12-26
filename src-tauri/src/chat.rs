@@ -5,7 +5,7 @@
 //! error message. Replies stream to the UI as coalesced events, so a
 //! slow device is not asked to redraw for every incoming token.
 
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -341,6 +341,54 @@ fn request_body(model_id: &str, history: &[ContextLine]) -> String {
         .map(|line| json!({ "role": line.role.as_str(), "content": line.content }))
         .collect();
     json!({ "model": model_id, "messages": messages, "stream": true }).to_string()
+}
+
+/// One non-streaming completion, for the sidecar's model calls. The
+/// key stays in Rust and only ever travels as a header; failures use
+/// the same plain codes as streaming.
+pub fn complete_once(
+    api_key: &str,
+    model_id: &str,
+    messages: &[ContextLine],
+) -> Result<String, ChatError> {
+    let lines: Vec<Value> = messages
+        .iter()
+        .map(|line| json!({ "role": line.role.as_str(), "content": line.content }))
+        .collect();
+    let body = json!({ "model": model_id, "messages": lines, "stream": false }).to_string();
+    let sent = chat_agent()
+        .post(CHAT_COMPLETIONS_URL)
+        .header("Authorization", format!("Bearer {api_key}"))
+        .content_type("application/json")
+        .send(body);
+    let mut response = match sent {
+        Ok(response) => response,
+        Err(error) => {
+            log::warn!("The chat request could not be sent: {error}");
+            return Err(ChatError::Offline);
+        }
+    };
+    let status = response.status().as_u16();
+    if !(200..300).contains(&status) {
+        log::warn!("The chat request was answered with status {status}.");
+        return Err(error_for_status(status));
+    }
+    let mut text = String::new();
+    response
+        .body_mut()
+        .as_reader()
+        .read_to_string(&mut text)
+        .map_err(|_| ChatError::BadResponse)?;
+    let value: Value = serde_json::from_str(&text).map_err(|_| ChatError::BadResponse)?;
+    value
+        .get("choices")
+        .and_then(Value::as_array)
+        .and_then(|choices| choices.first())
+        .and_then(|choice| choice.get("message"))
+        .and_then(|message| message.get("content"))
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .ok_or(ChatError::BadResponse)
 }
 
 fn chat_agent() -> ureq::Agent {
