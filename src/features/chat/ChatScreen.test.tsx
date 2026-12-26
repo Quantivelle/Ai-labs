@@ -72,6 +72,12 @@ function mockKeys(hasKey: boolean) {
     renameError: null as string | null,
     deleteError: null as string | null,
     renamedTo: null as null | { chatId: number; title: string },
+    documents: {} as Record<
+      number,
+      { name: string; text: string; sharedText: string | null }
+    >,
+    documentError: null as string | null,
+    calls: [] as string[],
   };
 
   vi.stubGlobal("isTauri", true);
@@ -147,6 +153,7 @@ function mockKeys(hasKey: boolean) {
         return backend.messagesByChat[args.chatId] ?? [];
       }
       case "send_message": {
+        backend.calls.push("send_message");
         const args = payload as {
           chatId: number | null;
           modelId: string;
@@ -171,6 +178,52 @@ function mockKeys(hasKey: boolean) {
       case "stop_generation":
         backend.stopCalls += 1;
         return null;
+      case "get_document": {
+        backend.calls.push("get_document");
+        const args = payload as { chatId: number };
+        return backend.documents[args.chatId] ?? null;
+      }
+      case "share_document": {
+        backend.calls.push("share_document");
+        if (backend.documentError) {
+          return Promise.reject(backend.documentError);
+        }
+        const args = payload as { chatId: number; sharedText: string };
+        const doc = backend.documents[args.chatId];
+        if (!doc) {
+          return Promise.reject("not_found");
+        }
+        doc.sharedText = args.sharedText;
+        return null;
+      }
+      case "remove_document": {
+        backend.calls.push("remove_document");
+        if (backend.documentError) {
+          return Promise.reject(backend.documentError);
+        }
+        const args = payload as { chatId: number };
+        delete backend.documents[args.chatId];
+        return null;
+      }
+      case "create_document_chat": {
+        backend.calls.push("create_document_chat");
+        const args = payload as { name: string; text: string };
+        const id = backend.nextChatId;
+        backend.nextChatId += 1;
+        const chat = {
+          id,
+          title: args.name,
+          createdAt: 1767312000000,
+          updatedAt: 1767312000000,
+        };
+        backend.chats.unshift(chat);
+        backend.documents[id] = {
+          name: args.name,
+          text: args.text,
+          sharedText: null,
+        };
+        return chat;
+      }
       default:
         return Promise.reject(`unexpected command ${command}`);
     }
@@ -589,5 +642,164 @@ describe("ChatScreen API key", () => {
       screen.getByRole("button", { name: chatText.showMoreChats }),
     );
     expect(await screen.findByText("Chat 55")).toBeTruthy();
+  });
+});
+
+describe("ChatScreen document sharing", () => {
+  afterEach(() => {
+    eventHandlers.clear();
+    cleanup();
+    clearMocks();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const docText = text.chat.document;
+  const messageInput = () =>
+    screen.getByLabelText<HTMLTextAreaElement>(text.chat.inputLabel);
+
+  async function openDocumentChat(
+    options: { contextLength?: number; documentText?: string } = {},
+  ) {
+    const backend = mockKeys(true);
+    backend.models = [
+      {
+        id: "a/free",
+        name: "Alpha",
+        contextLength: options.contextLength ?? 4000,
+      },
+    ];
+    backend.chats = [
+      {
+        id: 7,
+        title: "book.pdf",
+        createdAt: 1767225600000,
+        updatedAt: 1767312000000,
+      },
+    ];
+    backend.documents[7] = {
+      name: "book.pdf",
+      text: options.documentText ?? "Chapter one\n\nIt was a bright day.",
+      sharedText: null,
+    };
+    render(<ChatScreen />);
+    await userEvent.click(await screen.findByRole("button", { name: /Alpha/ }));
+    expect(await screen.findByText(docText.notSentYet)).toBeTruthy();
+    return backend;
+  }
+
+  const sendButton = () => screen.getByRole("button", { name: text.chat.send });
+
+  it("asks for consent first and sends nothing when cancelled", async () => {
+    const backend = await openDocumentChat();
+    await userEvent.type(messageInput(), "What happened?");
+    await userEvent.click(sendButton());
+
+    expect(await screen.findByText(docText.shareTitle)).toBeTruthy();
+    expect(
+      screen.getByText(
+        docText.shareAll("Chapter one\n\nIt was a bright day.".length),
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        (content) =>
+          content.includes("Chapter one") && content.includes("bright day"),
+      ),
+    ).toBeTruthy();
+    expect(backend.sentTo).toBeNull();
+    expect(backend.calls).not.toContain("share_document");
+    expect(backend.calls).not.toContain("send_message");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: text.chat.cancel }),
+    );
+    expect(screen.queryByText(docText.shareTitle)).toBeNull();
+    expect(messageInput().value).toBe("What happened?");
+    expect(backend.sentTo).toBeNull();
+    expect(backend.calls).not.toContain("share_document");
+    expect(backend.calls).not.toContain("send_message");
+  });
+
+  it("shares before sending on confirm, then never asks again", async () => {
+    const backend = await openDocumentChat();
+    await userEvent.type(messageInput(), "What happened?");
+    await userEvent.click(sendButton());
+    await userEvent.click(
+      await screen.findByRole("button", { name: docText.shareConfirm }),
+    );
+
+    await waitFor(() => expect(backend.sentTo).not.toBeNull());
+    expect(backend.sentTo).toEqual({
+      chatId: 7,
+      modelId: "a/free",
+      content: "What happened?",
+    });
+    expect(backend.documents[7]?.sharedText).toBe(
+      "Chapter one\n\nIt was a bright day.",
+    );
+    const shareAt = backend.calls.indexOf("share_document");
+    const sendAt = backend.calls.indexOf("send_message");
+    expect(shareAt).toBeGreaterThanOrEqual(0);
+    expect(sendAt).toBeGreaterThan(shareAt);
+    expect(await screen.findByText(docText.shared)).toBeTruthy();
+
+    fireEvent("chat:done", {
+      chatId: 7,
+      message: {
+        id: 902,
+        chatId: 7,
+        role: "assistant",
+        content: "A bright day.",
+        createdAt: 1767225600000,
+      },
+      stopped: false,
+    });
+    await userEvent.type(messageInput(), "And then?");
+    await userEvent.click(sendButton());
+    await waitFor(() => expect(backend.sentTo?.content).toBe("And then?"));
+    expect(screen.queryByText(docText.shareTitle)).toBeNull();
+  });
+
+  it("warns instead of asking when nothing fits", async () => {
+    const backend = await openDocumentChat({ contextLength: 40 });
+    await userEvent.type(messageInput(), "q".repeat(100));
+    await userEvent.click(sendButton());
+
+    expect(await screen.findByText(docText.tooLongForDocument)).toBeTruthy();
+    expect(screen.queryByText(docText.shareTitle)).toBeNull();
+    expect(backend.sentTo).toBeNull();
+    expect(backend.calls).not.toContain("send_message");
+  });
+
+  it("previews and shares only the first part of a long document", async () => {
+    const longText = `${"a".repeat(700)}\n\n${"b".repeat(2000)}`;
+    const backend = await openDocumentChat({
+      contextLength: 400,
+      documentText: longText,
+    });
+    await userEvent.type(messageInput(), "q");
+    await userEvent.click(sendButton());
+
+    expect(await screen.findByText(docText.sharePart(702, 2702))).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: docText.shareConfirm }),
+    );
+    await waitFor(() => expect(backend.sentTo).not.toBeNull());
+    expect(backend.documents[7]?.sharedText).toBe(`${"a".repeat(700)}\n\n`);
+  });
+
+  it("removes the document after confirmation", async () => {
+    const backend = await openDocumentChat();
+    await userEvent.click(screen.getByRole("button", { name: docText.remove }));
+    expect(await screen.findByText(docText.removeTitle)).toBeTruthy();
+    const buttons = screen.getAllByRole("button", { name: docText.remove });
+    await userEvent.click(buttons[buttons.length - 1]);
+
+    await waitFor(() =>
+      expect(screen.queryByText(docText.notSentYet)).toBeNull(),
+    );
+    expect(backend.documents[7]).toBeUndefined();
+    expect(backend.calls).toContain("remove_document");
   });
 });

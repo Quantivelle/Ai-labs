@@ -8,17 +8,35 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ChatErrorCode } from "@/lib/commands/chat";
+import {
+  type DocumentAttachment,
+  getDocument,
+  removeDocument,
+  shareDocument,
+} from "@/lib/commands/chats";
 import type { DatabaseErrorCode } from "@/lib/commands/database";
 import { useBackButton } from "@/lib/use-back-button";
 import { text } from "@/text/en";
 import { ChatListView } from "./ChatListView";
+import { DocumentAttachmentCard } from "./DocumentAttachmentCard";
+import { sharedPrefix } from "./document-sharing";
 import { FreeModelsSection } from "./FreeModelsSection";
+import { ShareDocumentDialog } from "./ShareDocumentDialog";
 import { looksLikeApiKey, useApiKey } from "./use-api-key";
 import { useChat } from "./use-chat";
 import { useChatList } from "./use-chat-list";
 import { useFreeModels } from "./use-free-models";
 
-export function ChatScreen() {
+type ChatScreenProps = {
+  /** A chat to open on arrival, e.g. just created from a document. */
+  chatRequest?: { id: number; nonce: number } | null;
+  onChatRequestHandled?: () => void;
+};
+
+export function ChatScreen({
+  chatRequest = null,
+  onChatRequestHandled,
+}: ChatScreenProps) {
   const { status, errorCode, busy, save, remove } = useApiKey();
   const {
     list,
@@ -40,6 +58,15 @@ export function ChatScreen() {
   const [removeOpen, setRemoveOpen] = useState(false);
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [attachment, setAttachment] = useState<DocumentAttachment | null>(null);
+  const [shareText, setShareText] = useState("");
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [removeDocOpen, setRemoveDocOpen] = useState(false);
+  const [docNotice, setDocNotice] = useState<string | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const handledRequest = useRef<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const apiKey = text.chat.apiKey;
@@ -93,13 +120,71 @@ export function ChatScreen() {
     await remove();
   };
 
-  const submitMessage = async () => {
+  const sendDraft = async () => {
     if (!selectedModel || generating) {
       return;
     }
     const accepted = await chat.send(draft, selectedModel.id);
     if (accepted) {
       setDraft("");
+    }
+  };
+
+  const submitMessage = async () => {
+    if (!selectedModel || generating) {
+      return;
+    }
+    setDocNotice(null);
+    // The first message with an unshared document asks for consent
+    // instead of sending. The question stays in the composer meanwhile.
+    if (attachment !== null && attachment.sharedText === null) {
+      const prefix = sharedPrefix(
+        attachment.name,
+        attachment.text,
+        draft,
+        selectedModel.contextLength,
+      );
+      if (prefix.trim() === "") {
+        setDocNotice(chatText.document.tooLongForDocument);
+        return;
+      }
+      setShareText(prefix);
+      setShareError(null);
+      setShareOpen(true);
+      return;
+    }
+    await sendDraft();
+  };
+
+  const confirmShare = async () => {
+    if (chat.chatId === null || attachment === null) {
+      return;
+    }
+    setShareBusy(true);
+    setShareError(null);
+    const result = await shareDocument(chat.chatId, shareText);
+    if (!result.ok) {
+      setShareBusy(false);
+      setShareError(chatText.document.shareFailed);
+      return;
+    }
+    setAttachment({ ...attachment, sharedText: shareText });
+    setShareOpen(false);
+    setShareBusy(false);
+    await sendDraft();
+  };
+
+  const confirmRemoveDocument = async () => {
+    setRemoveDocOpen(false);
+    if (chat.chatId === null) {
+      return;
+    }
+    const result = await removeDocument(chat.chatId);
+    if (result.ok) {
+      setAttachment(null);
+      setDocNotice(null);
+    } else {
+      setDocNotice(chatText.document.removeFailed);
     }
   };
 
@@ -131,6 +216,42 @@ export function ChatScreen() {
       scroller.scrollTop = scroller.scrollHeight;
     }
   }, [chat.messages, chat.streamText, chat.phase]);
+
+  // The document attached to the open chat, reloaded whenever the open
+  // chat changes. A failed load simply shows no card.
+  useEffect(() => {
+    let current = true;
+    setAttachment(null);
+    setDocNotice(null);
+    setShareOpen(false);
+    const chatId = chat.chatId;
+    if (chatId === null) {
+      return;
+    }
+    void (async () => {
+      const result = await getDocument(chatId);
+      if (current && result.ok) {
+        setAttachment(result.value);
+      }
+    })();
+    return () => {
+      current = false;
+    };
+  }, [chat.chatId]);
+
+  // Arriving from Documents with a freshly created document chat: open
+  // it and put the cursor in the composer.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the request is the trigger; chat and the callback are read once per request.
+  useEffect(() => {
+    if (chatRequest === null || handledRequest.current === chatRequest.nonce) {
+      return;
+    }
+    handledRequest.current = chatRequest.nonce;
+    setView("conversation");
+    void chat.openChat(chatRequest.id);
+    onChatRequestHandled?.();
+    textareaRef.current?.focus();
+  }, [chatRequest]);
 
   const noteScrollPosition = () => {
     const scroller = scrollRef.current;
@@ -343,9 +464,24 @@ export function ChatScreen() {
             void submitMessage();
           }}
         >
+          {attachment !== null && (
+            <div className="mb-3">
+              <DocumentAttachmentCard
+                attachment={attachment}
+                disabled={generating}
+                onRemove={() => setRemoveDocOpen(true)}
+              />
+            </div>
+          )}
+          {docNotice !== null && (
+            <div className="mb-3">
+              <ErrorNotice message={docNotice} />
+            </div>
+          )}
           <Label htmlFor="chat-message">{text.chat.inputLabel}</Label>
           <div className="mt-2 flex items-end gap-2">
             <Textarea
+              ref={textareaRef}
               id="chat-message"
               className="max-h-32 min-h-11"
               placeholder={text.chat.inputPlaceholder}
@@ -416,6 +552,27 @@ export function ChatScreen() {
           cancelLabel={apiKey.cancel}
           onConfirm={() => void confirmRemove()}
           onCancel={() => setRemoveOpen(false)}
+        />
+      )}
+      {shareOpen && attachment !== null && (
+        <ShareDocumentDialog
+          name={attachment.name}
+          fullText={attachment.text}
+          sharedText={shareText}
+          busy={shareBusy}
+          error={shareError}
+          onConfirm={() => void confirmShare()}
+          onCancel={() => setShareOpen(false)}
+        />
+      )}
+      {removeDocOpen && attachment !== null && (
+        <ConfirmDialog
+          title={chatText.document.removeTitle}
+          description={chatText.document.removeDescription(attachment.name)}
+          confirmLabel={chatText.document.remove}
+          cancelLabel={chatText.cancel}
+          onConfirm={() => void confirmRemoveDocument()}
+          onCancel={() => setRemoveDocOpen(false)}
         />
       )}
     </div>

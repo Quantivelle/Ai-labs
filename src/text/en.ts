@@ -36,6 +36,36 @@ export const text = {
     inputLabel: "Message",
     inputPlaceholder: "Type a message",
     send: "Send",
+    document: {
+      attached: (name: string) => `Document attached: ${name}`,
+      characters: (count: number) => `${count.toLocaleString()} characters`,
+      notSentYet: "Not sent yet",
+      shared: "Shared with the model",
+      remove: "Remove document",
+      removeTitle: "Remove this document?",
+      removeDescription: (name: string) =>
+        `"${name}" will no longer be sent with your messages. Text already sent can't be taken back.`,
+      removeFailed: "The document couldn't be removed. Try again.",
+      shareTitle: "Share this document with the model?",
+      shareDescription: (name: string) =>
+        `Only the text shown below from "${name}" will be sent to OpenRouter with your message.`,
+      shareAll: (total: number) =>
+        `All ${total.toLocaleString()} characters will be sent.`,
+      sharePart: (sent: number, total: number) =>
+        `Only the first ${sent.toLocaleString()} of ${total.toLocaleString()} characters will be sent.`,
+      shareWarnings: [
+        "Once sent, the text leaves this device and can't be taken back.",
+        "It is sent with your OpenRouter key. If the model's free limit is reached, the message may fail or your key's credits may be charged.",
+      ],
+      previewLabel: "Text that will be sent",
+      previousPart: "Previous part",
+      nextPart: "Next part",
+      part: (current: number, total: number) => `Part ${current} of ${total}`,
+      shareConfirm: "Send with my message",
+      shareFailed: "The document couldn't be shared. Try again.",
+      tooLongForDocument:
+        "This document plus your message is too long for this model. Shorten the message, pick a model with a larger context, or remove the document.",
+    },
     stop: "Stop",
     thinking: "Thinking…",
     replying: "Replying…",
@@ -179,6 +209,9 @@ export const text = {
     filterName: "Text, Markdown and PDF",
     choose: "Choose a file",
     opening: "Opening…",
+    askAi: "Ask AI about this document",
+    asking: "Opening chat…",
+    askFailed: "The document couldn't be attached to a chat. Try again.",
     empty: "No document open.",
     emptyFile: "This file is empty.",
     previous: "Previous",

@@ -1,5 +1,5 @@
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DocumentsScreen } from "@/features/documents/DocumentsScreen";
@@ -105,5 +105,64 @@ describe("DocumentsScreen", () => {
       await screen.findByRole("heading", { name: "book.pdf" }),
     ).toBeTruthy();
     expect(screen.getByText("Chapter one")).toBeTruthy();
+  });
+});
+
+describe("DocumentsScreen ask AI", () => {
+  afterEach(() => {
+    cleanup();
+    clearMocks();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function mockAskAi(createReply: () => unknown) {
+    vi.stubGlobal("isTauri", true);
+    mockIPC((command, args) => {
+      if (command === "open_document") {
+        return { name: "book.pdf", text: "Chapter one" };
+      }
+      if (command === "create_document_chat") {
+        expect(args).toEqual({ name: "book.pdf", text: "Chapter one" });
+        return createReply();
+      }
+      return Promise.reject(`unexpected command ${command}`);
+    });
+  }
+
+  it("attaches the document to a new chat and hands it to AI Chat", async () => {
+    const askedFor: number[] = [];
+    mockAskAi(() => ({
+      id: 42,
+      title: "book.pdf",
+      createdAt: 1767225600000,
+      updatedAt: 1767225600000,
+    }));
+    render(<DocumentsScreen onAskAi={(id) => askedFor.push(id)} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Choose a file" }),
+    );
+    await screen.findByText("Chapter one");
+    await userEvent.click(
+      screen.getByRole("button", { name: text.documents.askAi }),
+    );
+    await waitFor(() => expect(askedFor).toEqual([42]));
+  });
+
+  it("explains when the chat could not be created", async () => {
+    const askedFor: number[] = [];
+    mockAskAi(() => Promise.reject("unavailable"));
+    render(<DocumentsScreen onAskAi={(id) => askedFor.push(id)} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Choose a file" }),
+    );
+    await screen.findByText("Chapter one");
+    await userEvent.click(
+      screen.getByRole("button", { name: text.documents.askAi }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      text.documents.askFailed,
+    );
+    expect(askedFor).toEqual([]);
   });
 });

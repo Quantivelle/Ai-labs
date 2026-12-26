@@ -1,10 +1,11 @@
-import { FolderOpen } from "lucide-react";
+import { FolderOpen, MessagesSquare } from "lucide-react";
 import { useState } from "react";
 import { AppButton } from "@/components/AppButton";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { DocumentReader } from "@/features/documents/DocumentReader";
+import { createDocumentChat } from "@/lib/commands/chats";
 import {
   type DocumentErrorCode,
   type OpenedDocument,
@@ -12,7 +13,12 @@ import {
 } from "@/lib/commands/documents";
 import { text } from "@/text/en";
 
-export function DocumentsScreen() {
+export function DocumentsScreen({
+  onAskAi,
+}: {
+  /** Called with the new chat's id after a document chat is created. */
+  onAskAi?: (chatId: number) => void;
+}) {
   // The number gives each opened file a fresh reader that starts at part 1.
   const [opened, setOpened] = useState<{
     id: number;
@@ -20,6 +26,8 @@ export function DocumentsScreen() {
   } | null>(null);
   const [errorCode, setErrorCode] = useState<DocumentErrorCode | null>(null);
   const [isOpening, setIsOpening] = useState(false);
+  const [isAsking, setIsAsking] = useState(false);
+  const [askFailed, setAskFailed] = useState(false);
 
   async function chooseFile() {
     setIsOpening(true);
@@ -34,6 +42,26 @@ export function DocumentsScreen() {
       }));
     } else if (result.status === "failed") {
       setErrorCode(result.code);
+    }
+  }
+
+  // Starts a chat titled with the file's name, with the document
+  // attached. Nothing is sent to the AI yet; consent comes at send time.
+  async function askAi() {
+    if (!opened || isAsking) {
+      return;
+    }
+    setIsAsking(true);
+    setAskFailed(false);
+    const result = await createDocumentChat(
+      opened.document.name,
+      opened.document.text,
+    );
+    setIsAsking(false);
+    if (result.ok) {
+      onAskAi?.(result.value.id);
+    } else {
+      setAskFailed(true);
     }
   }
 
@@ -72,6 +100,21 @@ export function DocumentsScreen() {
             <p className="text-sm text-muted-foreground">
               {text.documents.empty}
             </p>
+          </div>
+        )}
+        {opened && onAskAi && (
+          <div className="flex flex-col gap-3">
+            <div>
+              <AppButton
+                type="button"
+                disabled={isAsking}
+                onClick={() => void askAi()}
+              >
+                <MessagesSquare aria-hidden="true" />
+                {isAsking ? text.documents.asking : text.documents.askAi}
+              </AppButton>
+            </div>
+            {askFailed && <ErrorNotice message={text.documents.askFailed} />}
           </div>
         )}
       </div>

@@ -125,7 +125,7 @@ fn titles_come_from_the_first_message() {
 #[test]
 fn the_document_line_flattens_the_file_name() {
     let line = document_system_line("a \"quoted\"\nname.pdf", "Chapter one");
-    assert!(line.contains("\"a  quoted name.pdf\""));
+    assert!(line.contains("\"a  quoted  name.pdf\""));
     assert_eq!(line.matches('\n').count(), 2);
     assert!(line.ends_with("Chapter one"));
 }
