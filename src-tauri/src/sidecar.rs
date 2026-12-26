@@ -17,7 +17,8 @@ use std::thread;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::chat::{ChatError, ContextLine, Role};
+use crate::chat::{ChatError, ContextLine};
+use crate::db::chats::Role;
 use crate::db::DatabaseError;
 use crate::keys::KeyError;
 
@@ -31,7 +32,8 @@ pub type StepSink = Arc<dyn Fn(u64, u32, Option<String>, String) + Send + Sync>;
 
 /// Why a sidecar operation failed, sent to the UI as a code. Model
 /// failures reuse the chat codes so the wording stays consistent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SidecarError {
     DesktopOnly,
     Busy,
