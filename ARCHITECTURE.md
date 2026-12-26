@@ -54,6 +54,7 @@ has no accounts, feeds or posting. Tauri commands are local calls inside the app
 | Document Reading: text, Markdown and basic PDF | First |
 | Opt-in sending of a document to AI | First |
 | Python sidecar: basic step-by-step document jobs (desktop only) | Built (step 8) |
+| Local Search across chats, notes and attached documents | Step 9 (planned) |
 | Deeper RLM workflows, complex documents and data analysis (desktop) | Later |
 | MCP tools, code editor, terminal, web search | Later |
 | Task reminders and persistent local memory | Later |
@@ -175,9 +176,10 @@ Create folders only when the first real file needs them.
 
 - **Schema:** `chats`, `messages`, `notes`, `model_cache` (one row: the saved free-model list as JSON plus its fetch time) and `document_attachments` (one per chat: file name, full text and the consented shared prefix). Deleting a chat deletes its messages and its attachment.
   Times are whole numbers: milliseconds since 1970, UTC.
-- **Note search** uses `LIKE`, which needs no extra index or memory. Consider FTS5
-  only if search becomes slow on low-end phones.
-  Later features add tables through new migrations.
+- **Search** uses `LIKE`, which needs no extra index or memory: notes today,
+  and (step 9, planned) chat titles and messages plus document attachments
+  behind one Search screen. Consider FTS5 only if search becomes slow on
+  low-end phones. Later features add tables through new migrations.
 - **Location:** `database/ai-labs.db` in the app data folder. On Android it is
   `no_backup/ai-labs.db`, so Android leaves it out of cloud backups.
 - **Advanced runs are not saved.** Sidecar questions and file text exist only

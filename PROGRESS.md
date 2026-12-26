@@ -4,7 +4,7 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 `ARCHITECTURE.md`.
 
 **Last updated:** 2026-12-23
-**Current phase:** Python Sidecar complete (step 8): the desktop Advanced screen runs step-by-step document jobs through a local Python helper, with every model call going through Rust. Next is step 9 (Local Search) design for Owner approval; real-device testing is still pending for AI Chat, Notes, Documents and Advanced
+**Current phase:** Steps 1-8 are merged into `main` (PR #2, 2026-12-26). Next is step 9 (Local Search): design presented to the Owner, awaiting approval to build. Real-device testing is still pending for AI Chat, Notes, Documents and Advanced
 **Application code:** the app starts in an Android emulator; no real device tested yet
 
 ## Completed
@@ -142,6 +142,16 @@ Suggested order, one approval at a time:
    - [x] CI tests the helper and smoke-builds its binary with PyInstaller; bundling into the desktop app comes at packaging time
    - [ ] Tried on a real desktop
 
+## Next phase: Local Search (step 9, needs Owner approval)
+
+1. [ ] **One search across chats, notes and attached documents.** A Search
+   screen with one box; results grouped by kind, newest first, each with a
+   short excerpt. Searching stays on the device: no network and no key needed.
+   - [ ] Rust searches SQLite with the same escaped `LIKE` as Notes: chat titles and messages, note titles and text, attachment file names and text
+   - [ ] Tapping a result opens the chat, opens Notes on the note, or opens the chat that owns the document
+   - [ ] FTS5 index only later, if `LIKE` proves too slow on low-end phones
+   - [x] Design presented to the Owner on 2026-12-26; build starts after approval
+
 ## First release (not scheduled)
 
 - [ ] Theme setting and full accessibility check
@@ -149,6 +159,7 @@ Suggested order, one approval at a time:
 - [x] AI Chat: key settings, free model list, streaming messages, chat list
 - [x] Opt-in sending of documents to AI, with the consent screen
 - [x] Advanced Python sidecar (desktop only): step-by-step document jobs with live steps
+- [ ] Local Search across chats, notes and attached documents (step 9)
 - [ ] Android build tested on a low-end phone
 
 ## Later work
@@ -247,3 +258,5 @@ The desktop app and real phones are untested, so others may exist.
 | 2026-12-23 | Added basic PDF reading (step 6) |
 | 2026-12-23 | Added opt-in document sending with consent (step 7) |
 | 2026-12-23 | Added the desktop Python sidecar and Advanced screen (step 8) |
+| 2026-12-26 | Merged steps 1-8 into main (PR #2) |
+| 2026-12-26 | Presented the Local Search design (step 9) for Owner approval |
