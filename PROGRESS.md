@@ -4,7 +4,7 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 `ARCHITECTURE.md`.
 
 **Last updated:** 2026-12-23
-**Current phase:** Document Reading complete (basic PDF). Next: AI Chat with Document Context, the "Send to AI" consent flow (needs Owner approval)
+**Current phase:** AI Chat with Document Context complete (step 7). The first release's parts are built: AI Chat, Notes, Document Reading and opt-in document sending with consent. Real-device testing is next
 **Application code:** the app starts in an Android emulator; no real device tested yet
 
 ## Completed
