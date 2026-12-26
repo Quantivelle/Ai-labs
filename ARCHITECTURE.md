@@ -21,7 +21,7 @@ here is still planned:
 | Chat sending | `src-tauri/src/chat.rs`, `src/lib/commands/chat.ts` | Built; not tried on real devices |
 | Chat list | `src/features/chat/ChatListView.tsx`, `src-tauri/src/db/chats.rs` | Built; not tried on real devices |
 | Checks and test APK on every push | `.github/workflows/rust-ci.yml` | Built |
-| Document reading | `src-tauri/src/documents/` | Text and Markdown built; PDF is a placeholder |
+| Document reading | `src-tauri/src/documents/` | Text, Markdown and basic PDF (lopdf) built |
 
 ## 1. Overview
 
@@ -82,7 +82,9 @@ work.
 
 **Basic PDF** means a PDF that contains selectable text. Reading order may be
 imperfect in columns and tables. Scanned PDFs have no text to extract, so the app
-says so and may offer the opt-in AI path.
+says so and may offer the opt-in AI path. Extraction uses lopdf with our own
+page-by-page, size-capped extractor (`pdf.rs`): the 5 MB file limit applies before
+parsing, and encrypted or text-less PDFs get their own plain-language errors.
 
 ## 4. Folder structure
 

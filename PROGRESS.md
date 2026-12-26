@@ -4,7 +4,7 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 `ARCHITECTURE.md`.
 
 **Last updated:** 2026-12-23
-**Current phase:** AI Chat Integration complete (parts 1-4 built). Next: Document Reading, step 6 (needs Owner approval)
+**Current phase:** Document Reading complete (basic PDF). Next: AI Chat with Document Context, the "Send to AI" consent flow (needs Owner approval)
 **Application code:** the app starts in an Android emulator; no real device tested yet
 
 ## Completed
@@ -68,7 +68,7 @@ and testers must allow installs from unknown sources.
 - **Uninstall the old test app first.** Each build has a new key, so Android will
   not update one with another. Uninstalling deletes its data.
 - **Try:** writing, searching and deleting notes; Back with unsaved text; closing
-  and reopening the app; opening `.txt` and `.md` files; adding and removing an
+  and reopening the app; opening `.txt`, `.md` and `.pdf` files; adding and removing an
   OpenRouter key on AI Chat; the free model list online, offline, and on refresh; sending a message with a key and a chosen free model, watching the reply stream in, stopping it, and the error messages; opening, renaming and deleting chats from the chat list; layout, speed and dark mode.
 
 ## Next phase: AI Chat Integration (needs Owner approval)
@@ -104,10 +104,20 @@ Suggested order, one approval at a time:
    - [x] 50 chats at a time with "Show more", so long lists stay light
    - [ ] Tried on a real Android device or desktop
 
+## Completed phase: Document Reading (step 6)
+
+1. [x] **Basic PDF reading.** PDFs with selectable text open beside .txt
+   and .md files; scanned pages report that no text was found.
+   - [x] lopdf parsing with our own page-by-page extractor, capped at every step
+   - [x] ToUnicode CMaps, compressed streams, TJ spacing and line breaks
+   - [x] Encrypted PDFs and corrupt files get plain-language errors
+   - [x] Files without an extension (some Android pickers) sniffed for %PDF-
+   - [ ] Tried on a real Android device or desktop
+
 ## First release (not scheduled)
 
 - [ ] Theme setting and full accessibility check
-- [ ] Document Reading: basic PDF, after comparing `pdf-extract` and `lopdf`
+- [x] Document Reading: basic PDF (lopdf chosen over `pdf-extract`)
 - [ ] AI Chat (see the next phase above)
 - [ ] Opt-in sending of documents to AI, with the consent screen
 - [ ] Android build tested on a low-end phone
