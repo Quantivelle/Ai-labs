@@ -11,7 +11,7 @@ here is still planned:
 | App shell and navigation | `src/App.tsx`, `src/components/` | Built |
 | Chat screen | `src/features/chat/` | API key settings, free models, sending and chat list built |
 | Notes | `src/features/notes/`, `src-tauri/src/db/notes.rs` | Built |
-| Document screen | `src/features/documents/` | Built for text and Markdown |
+| Document screen | `src/features/documents/` | Built for text, Markdown and basic PDF; can start a document chat |
 | Rust command wrapper | `src/lib/commands/` | Built |
 | `open_document` command | `src-tauri/src/commands/` | Built; not tried on real devices |
 | Tauri window and startup | `src-tauri/` | Starts in an Android emulator; desktop not opened yet |
@@ -209,7 +209,7 @@ Never hard-code the list; free models can change or disappear.
 
 - Choose a free model that fits the task and content length.
 - If a model is unavailable, try another free model within a small retry limit.
-  If a document is attached, ask for consent again first.
+  A consented document prefix travels as-is; Rust sends less rather than more than the approved text.
 - If a rate limit is reached, wait or tell the user. Never bypass limits with
   multiple keys or accounts.
 - Never switch to a paid model without the user's approval.
@@ -266,11 +266,23 @@ capability gives the UI access to that plugin.
 
 **Sending a document to AI (opt-in)**
 
-1. The user chooses to send a document or part of it.
-2. The UI shows the exact content or pages, the provider and model, and a warning
-   about quota and possible cost.
-3. If the user agrees, the request follows the AI chat flow below.
-4. If the user declines, nothing is sent.
+1. From an open document, the user taps "Ask AI about this document".
+   Rust creates a chat titled with the file name and stores the text
+   with it (`document_attachments`, migration 0004). Nothing is sent.
+2. The chat shows an attachment card ("Not sent yet" / "Shared").
+   On the first message, the UI works out how much of the document
+   fits the chosen model's budget beside the question.
+3. The UI shows the provider, the exact prefix that will be sent
+   (paged like the document reader), the character counts, and a
+   warning about quota and possible cost. If nothing fits beside the
+   question, it says so instead of asking.
+4. If the user agrees, Rust stores that exact prefix and, at send
+   time, prepends it to the request as a system line that is never
+   saved as a message. Rust re-checks that document plus question
+   fit the model before saving or sending anything.
+5. If the user declines, nothing is sent and no consent is stored.
+   Consent is asked once per attachment; removing the document stops
+   future sharing.
 
 **Adding a key**
 

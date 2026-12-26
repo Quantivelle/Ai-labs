@@ -69,7 +69,8 @@ and testers must allow installs from unknown sources.
   not update one with another. Uninstalling deletes its data.
 - **Try:** writing, searching and deleting notes; Back with unsaved text; closing
   and reopening the app; opening `.txt`, `.md` and `.pdf` files; adding and removing an
-  OpenRouter key on AI Chat; the free model list online, offline, and on refresh; sending a message with a key and a chosen free model, watching the reply stream in, stopping it, and the error messages; opening, renaming and deleting chats from the chat list; layout, speed and dark mode.
+  OpenRouter key on AI Chat; the free model list online, offline, and on refresh; sending a message with a key and a chosen free model, watching the reply stream in, stopping it, and the error messages; opening, renaming and deleting chats from the chat list; asking AI about an open
+document and approving or cancelling the consent dialog; layout, speed and dark mode.
 
 ## Next phase: AI Chat Integration (needs Owner approval)
 
@@ -114,12 +115,23 @@ Suggested order, one approval at a time:
    - [x] Files without an extension (some Android pickers) sniffed for %PDF-
    - [ ] Tried on a real Android device or desktop
 
+## Completed phase: AI Chat with Document Context (step 7)
+
+1. [x] **Ask AI about a document, with consent.** From Documents, a
+   document starts a chat with the document attached on this device.
+   The first message asks for consent, showing exactly the text that
+   will be sent; cancelling sends nothing and keeps the question typed.
+   - [x] Attachment stored per chat in SQLite (migration 0004); it goes with the chat when the chat is deleted
+   - [x] Consent once per attachment, fixing the exact shared prefix; truncated to the model's budget with a plain warning when the document is too long
+   - [x] Shared text travels as a system line built at send time, never saved as a message; Rust re-checks the budget before saving or sending
+   - [ ] Tried on a real Android device or desktop
+
 ## First release (not scheduled)
 
 - [ ] Theme setting and full accessibility check
 - [x] Document Reading: basic PDF (lopdf chosen over `pdf-extract`)
-- [ ] AI Chat (see the next phase above)
-- [ ] Opt-in sending of documents to AI, with the consent screen
+- [x] AI Chat: key settings, free model list, streaming messages, chat list
+- [x] Opt-in sending of documents to AI, with the consent screen
 - [ ] Android build tested on a low-end phone
 
 ## Later work
