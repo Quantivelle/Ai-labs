@@ -30,7 +30,7 @@ fn the_window_keeps_the_newest_messages_that_fit() {
         message(2, Role::Assistant, &"b".repeat(30)),
         message(3, Role::User, &"c".repeat(30)),
     ];
-    let window = build_context(&messages, 40);
+    let window = build_with_budget(&messages, context_budget(40));
     assert_eq!(window.len(), 2);
     assert_eq!(window[0].role, Role::Assistant);
     assert_eq!(window[1].content, "c".repeat(30));
@@ -39,7 +39,7 @@ fn the_window_keeps_the_newest_messages_that_fit() {
 #[test]
 fn the_newest_message_is_always_kept() {
     let messages = vec![message(1, Role::User, &"a".repeat(3000))];
-    let window = build_context(&messages, 40);
+    let window = build_with_budget(&messages, context_budget(40));
     assert_eq!(window.len(), 1);
     assert!(!fits_context(&messages[0].content, 40));
     assert!(fits_context("hello", 40));

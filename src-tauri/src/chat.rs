@@ -173,15 +173,9 @@ pub fn document_system_line(name: &str, shared: &str) -> String {
     )
 }
 
-/// Picks the newest saved messages that fit the budget, oldest first.
-/// The newest message is always kept; older ones drop out of the
-/// request only, never out of the saved history.
-pub fn build_context(messages: &[Message], context_length: i64) -> Vec<ContextLine> {
-    build_with_budget(messages, context_budget(context_length))
-}
-
 /// Picks the newest saved messages that fit within `budget` tokens,
-/// oldest first.
+/// oldest first. The newest message is always kept; older ones drop
+/// out of the request only, never out of the saved history.
 fn build_with_budget(messages: &[Message], budget: i64) -> Vec<ContextLine> {
     let mut used = 0;
     let mut picked = Vec::new();

@@ -91,17 +91,17 @@ async fn start(
         })
         .await
         .map_err(|_| ChatError::Unavailable)??;
-        if let Some(attachment) = attachment {
-            if let Some(shared_text) = &attachment.shared_text {
-                let fits = chat::document_fits(
-                    &attachment.name,
-                    shared_text,
-                    &content,
-                    model.context_length,
-                );
-                if !fits {
-                    return Err(ChatError::TooLong);
-                }
+        if let Some(attachment) = attachment
+            && let Some(shared_text) = &attachment.shared_text
+        {
+            let fits = chat::document_fits(
+                &attachment.name,
+                shared_text,
+                &content,
+                model.context_length,
+            );
+            if !fits {
+                return Err(ChatError::TooLong);
             }
         }
     }
