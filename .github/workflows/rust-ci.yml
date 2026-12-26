@@ -84,6 +84,7 @@ jobs:
         run: python3 -m unittest discover -p 'test_*.py'
 
       - name: Build the sidecar binary (smoke test)
+        working-directory: .
         run: |
           python3 -m venv /tmp/sidecar-venv
           /tmp/sidecar-venv/bin/pip install pyinstaller
