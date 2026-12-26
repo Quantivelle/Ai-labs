@@ -175,8 +175,8 @@ export const text = {
     heading: "Document Reading",
     description: "Read files on this device, without a key or internet.",
     formatsHeading: "File types, up to 5 MB",
-    formats: ["Text (.txt)", "Markdown (.md)", "PDF (coming soon)"],
-    filterName: "Text and Markdown",
+    formats: ["Text (.txt)", "Markdown (.md)", "PDF (.pdf)"],
+    filterName: "Text, Markdown and PDF",
     choose: "Choose a file",
     opening: "Opening…",
     empty: "No document open.",
@@ -187,10 +187,13 @@ export const text = {
     errors: {
       too_large: "This file is too large. Choose a file of 5 MB or less.",
       unsupported_format:
-        "This file type isn't supported. Choose a .txt or .md file.",
+        "This file type isn't supported. Choose a .txt, .md or .pdf file.",
       unsupported_location:
         "This file's location isn't supported. Save a copy on this device, then try again.",
-      pdf_not_ready: "PDF reading is coming soon. Choose a .txt or .md file.",
+      encrypted_pdf:
+        "This PDF is password-protected. Remove the password in your PDF app, then try again.",
+      no_text_found:
+        "No selectable text was found in this PDF. It may be scanned pages or pictures. Reading those isn't built yet.",
       not_utf8:
         "This file's text format isn't supported. Save it as UTF-8 in a text editor, then try again.",
       read_failed:

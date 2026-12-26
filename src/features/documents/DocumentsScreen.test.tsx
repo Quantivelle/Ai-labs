@@ -11,7 +11,7 @@ function mockOpenDocument(reply: () => unknown) {
   vi.stubGlobal("isTauri", true);
   mockIPC((command, args) => {
     expect(command).toBe("open_document");
-    expect(args).toEqual({ filterName: "Text and Markdown" });
+    expect(args).toEqual({ filterName: "Text, Markdown and PDF" });
     return reply();
   });
 }
@@ -42,7 +42,8 @@ describe("DocumentsScreen", () => {
     "too_large",
     "unsupported_format",
     "unsupported_location",
-    "pdf_not_ready",
+    "encrypted_pdf",
+    "no_text_found",
     "not_utf8",
     "read_failed",
   ] as const)("explains the %s error", async (code) => {
@@ -92,5 +93,17 @@ describe("DocumentsScreen", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       text.documents.errors.app_required,
     );
+  });
+
+  it("opens a PDF here only, and shows it like any document", async () => {
+    // mockOpenDocument fails the test if any command other than
+    // open_document is sent: opening a file never touches the network or AI.
+    mockOpenDocument(() => ({ name: "book.pdf", text: "Chapter one" }));
+    expect(screen.getByText("PDF (.pdf)")).toBeTruthy();
+    await chooseFile();
+    expect(
+      await screen.findByRole("heading", { name: "book.pdf" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Chapter one")).toBeTruthy();
   });
 });

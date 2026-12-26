@@ -1,5 +1,6 @@
 //! Core document reading, shared by desktop and Android.
 
+mod pdf;
 mod read;
 
 use std::fs::File;
@@ -13,12 +14,13 @@ pub const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
 
 /// File types offered in the file picker. `Format` makes the final decision.
 #[cfg(not(target_os = "android"))]
-pub const PICKER_TYPES: &[&str] = &["txt", "md", "markdown"];
+pub const PICKER_TYPES: &[&str] = &["txt", "md", "markdown", "pdf"];
 
-/// Android filters by MIME type, and some versions do not know Markdown. They
-/// report it as `application/octet-stream`, so that type must be offered too.
+/// Android filters by MIME type, and some versions do not know Markdown or
+/// PDFs. They report those as `application/octet-stream`, so that type must
+/// be offered too.
 #[cfg(target_os = "android")]
-pub const PICKER_TYPES: &[&str] = &["text/*", "application/octet-stream"];
+pub const PICKER_TYPES: &[&str] = &["text/*", "application/pdf", "application/octet-stream"];
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct Document {
@@ -33,7 +35,8 @@ pub enum DocumentError {
     TooLarge,
     UnsupportedFormat,
     UnsupportedLocation,
-    PdfNotReady,
+    EncryptedPdf,
+    NoTextFound,
     NotUtf8,
     ReadFailed,
 }
@@ -77,19 +80,29 @@ pub fn read_path(path: &Path) -> Result<Document, DocumentError> {
 
 /// Reads a document from any source, such as a path or an Android link.
 ///
-/// The format is checked first, so `open` never runs for unsupported files.
+/// The format is checked first, so `open` never runs for files with an
+/// unsupported extension. A name with no extension is the one exception:
+/// some Android pickers drop it, so the first bytes are checked for a PDF
+/// header instead.
 pub fn read_document(
     name: String,
     open: impl FnOnce() -> io::Result<File>,
 ) -> Result<Document, DocumentError> {
-    let format = Format::from_name(&name).ok_or(DocumentError::UnsupportedFormat)?;
-    let text = match format {
-        Format::Text => read::read_text(open()?)?,
-        Format::Markdown => read::read_markdown(open()?)?,
-        Format::Pdf => read::read_pdf()?,
+    let text = match Format::from_name(&name) {
+        Some(Format::Text) => read::read_text(open()?)?,
+        Some(Format::Markdown) => read::read_markdown(open()?)?,
+        Some(Format::Pdf) => read::read_pdf(open()?)?,
+        None if has_extension(&name) => return Err(DocumentError::UnsupportedFormat),
+        None => read::read_maybe_pdf(open()?)?,
     };
 
     Ok(Document { name, text })
+}
+
+fn has_extension(name: &str) -> bool {
+    Path::new(name)
+        .extension()
+        .is_some_and(|extension| !extension.is_empty())
 }
 
 #[cfg(test)]
@@ -103,7 +116,8 @@ mod tests {
             (DocumentError::TooLarge, "too_large"),
             (DocumentError::UnsupportedFormat, "unsupported_format"),
             (DocumentError::UnsupportedLocation, "unsupported_location"),
-            (DocumentError::PdfNotReady, "pdf_not_ready"),
+            (DocumentError::EncryptedPdf, "encrypted_pdf"),
+            (DocumentError::NoTextFound, "no_text_found"),
             (DocumentError::NotUtf8, "not_utf8"),
             (DocumentError::ReadFailed, "read_failed"),
         ];

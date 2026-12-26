@@ -21,6 +21,8 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1"
 # Small sync HTTP client for the OpenRouter model list, on a background thread.
 ureq = "3"
+# PDF parsing only; the capped text extractor lives in `documents/pdf.rs`.
+lopdf = { version = "0.48", default-features = false }
 tauri = { version = "2.13.1" }
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-fs = "2.8.0"
@@ -40,6 +42,8 @@ windows-native-keyring-store = "1"
 
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
 zbus-secret-service-keyring-store = { version = "2", features = ["crypto-rust"] }
-# TODO: Add the PDF crate here when PDF reading is built.
-# Compare `pdf-extract` and `lopdf` for quality and Android app size first.
+
+[dev-dependencies]
+# Test fixtures compress content streams the way real PDFs do.
+flate2 = "1"
 

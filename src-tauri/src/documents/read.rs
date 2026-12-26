@@ -39,11 +39,41 @@ pub fn read_markdown(file: File) -> Result<String, DocumentError> {
     read_text(file)
 }
 
-/// PLACEHOLDER: PDF reading is not built yet.
-pub fn read_pdf() -> Result<String, DocumentError> {
-    // TODO: Integrate `pdf-extract` or `lopdf` here, with the same size limit.
-    // Damaged and encrypted files must return an error, not crash the app.
-    Err(DocumentError::PdfNotReady)
+/// Reads a PDF from any source and extracts its selectable text.
+pub fn read_pdf(reader: impl Read) -> Result<String, DocumentError> {
+    let bytes = read_capped(reader)?;
+    super::pdf::extract(&bytes)
+}
+
+/// Reads a file whose name gave no format, accepting it only when the PDF
+/// header is there. Some Android pickers drop the file extension.
+pub fn read_maybe_pdf(mut file: File) -> Result<String, DocumentError> {
+    let mut head = [0u8; 5];
+    let mut filled = 0usize;
+    while filled < head.len() {
+        match file.read(&mut head[filled..]) {
+            Ok(0) => break,
+            Ok(count) => filled += count,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error.into()),
+        }
+    }
+    if &head[..filled] == b"%PDF-" {
+        let chained = io::Cursor::new(head[..filled].to_vec()).chain(file);
+        read_pdf(chained)
+    } else {
+        Err(DocumentError::UnsupportedFormat)
+    }
+}
+
+/// Reads at most `MAX_FILE_BYTES`, so unknown-size sources stay bounded too.
+fn read_capped(reader: impl Read) -> Result<Vec<u8>, DocumentError> {
+    let mut bytes = Vec::new();
+    reader.take(MAX_FILE_BYTES + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_FILE_BYTES {
+        return Err(DocumentError::TooLarge);
+    }
+    Ok(bytes)
 }
 
 #[cfg(test)]
@@ -98,7 +128,7 @@ mod tests {
 
         assert_eq!(error("a.png", b"x"), DocumentError::UnsupportedFormat);
         assert_eq!(error("a", b"x"), DocumentError::UnsupportedFormat);
-        assert_eq!(error("a.pdf", b"%PDF-"), DocumentError::PdfNotReady);
+        assert_eq!(error("a.pdf", b"%PDF-"), DocumentError::ReadFailed);
         assert_eq!(error("a.txt", b"\xFF\xFE"), DocumentError::NotUtf8);
 
         let missing = folder.0.join("missing.txt");
@@ -110,10 +140,10 @@ mod tests {
     }
 
     #[test]
-    fn does_not_open_unsupported_files() {
-        for name in ["photo.png", "book.pdf", ""] {
+    fn does_not_open_files_with_an_unsupported_extension() {
+        for name in ["photo.png", "archive.zip"] {
             let result = read_document(name.to_owned(), || panic!("must not open"));
-            assert!(result.is_err());
+            assert_eq!(result, Err(DocumentError::UnsupportedFormat));
         }
     }
 
@@ -153,5 +183,36 @@ mod tests {
         let open = || Err(io::Error::from(io::ErrorKind::PermissionDenied));
         let result = read_document("a.txt".to_owned(), open);
         assert_eq!(result, Err(DocumentError::ReadFailed));
+    }
+
+    #[test]
+    fn reads_pdfs_by_name_and_by_header() {
+        let folder = TempFolder::new("pdf");
+        let bytes = super::super::pdf::simple_pdf();
+
+        let named = folder.file("book.pdf", &bytes);
+        let document = read_path(&named).unwrap();
+        assert_eq!(document.name, "book.pdf");
+        assert_eq!(document.text, "Hello PDF");
+
+        // Some Android pickers hand over a name without an extension.
+        let unnamed = folder.file("download", &bytes);
+        let document = read_path(&unnamed).unwrap();
+        assert_eq!(document.text, "Hello PDF");
+    }
+
+    #[test]
+    fn rejects_extensionless_files_that_are_not_pdfs() {
+        let folder = TempFolder::new("sniff");
+        let path = folder.file("download", b"plain text, not a pdf");
+        assert_eq!(read_path(&path), Err(DocumentError::UnsupportedFormat));
+    }
+
+    #[test]
+    fn rejects_oversized_pdfs_before_parsing() {
+        let mut bytes = b"%PDF-1.4".to_vec();
+        bytes.resize(MAX_FILE_BYTES as usize + 1, b'x');
+        let result = read_pdf(io::Cursor::new(bytes));
+        assert_eq!(result, Err(DocumentError::TooLarge));
     }
 }
