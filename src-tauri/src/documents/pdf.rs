@@ -84,8 +84,7 @@ fn truncate_to_cap(text: &mut String) {
 fn extract_page(document: &Document, page_id: ObjectId, out: &mut String) {
     // A page whose content will not decompress within the bound is skipped
     // rather than read without a limit.
-    let Ok(content) = document.get_page_content_with_limit(page_id, MAX_PAGE_CONTENT_BYTES)
-    else {
+    let Ok(content) = document.get_page_content_with_limit(page_id, MAX_PAGE_CONTENT_BYTES) else {
         return;
     };
     let font_dicts = document.get_page_fonts(page_id).unwrap_or_default();
@@ -232,8 +231,8 @@ impl Font {
         match &self.kind {
             FontKind::Simple { differences } => decode_simple(bytes, differences, out),
             FontKind::Identity => {
-                for pair in bytes.chunks_exact(2) {
-                    let code = u16::from_be_bytes([pair[0], pair[1]]);
+                for pair in bytes.as_chunks::<2>().0 {
+                    let code = u16::from_be_bytes(*pair);
                     if let Some(ch) = char::from_u32(u32::from(code)) {
                         out.push(ch);
                     }
@@ -250,9 +249,7 @@ fn build_font(document: &Document, dict: &Dictionary) -> Font {
         .ok()
         .and_then(|object| resolve(document, object))
         .and_then(|object| match object {
-            Object::Stream(stream) => {
-                stream.decompressed_content_with_limit(MAX_CMAP_BYTES).ok()
-            }
+            Object::Stream(stream) => stream.decompressed_content_with_limit(MAX_CMAP_BYTES).ok(),
             _ => None,
         })
         .and_then(|bytes| parse_cmap(&bytes));
@@ -346,11 +343,12 @@ impl ToUnicode {
         while index < bytes.len() {
             let mut matched: Option<(usize, &String)> = None;
             for &length in &self.lengths {
-                if index + length <= bytes.len() {
-                    if let Some(text) = self.map.get(&bytes[index..index + length]) {
-                        matched = Some((length, text));
-                        break;
-                    }
+                if index + length > bytes.len() {
+                    continue;
+                }
+                if let Some(text) = self.map.get(&bytes[index..index + length]) {
+                    matched = Some((length, text));
+                    break;
                 }
             }
             match matched {
@@ -534,10 +532,13 @@ fn parse_hex(text: &[u8]) -> Option<Vec<u8>> {
 }
 
 fn utf16_units(bytes: &[u8]) -> Vec<u16> {
-    bytes
-        .chunks_exact(2)
-        .map(|pair| u16::from_be_bytes([pair[0], pair[1]]))
-        .collect()
+    let mut units = Vec::with_capacity(bytes.len() / 2);
+    let mut index = 0;
+    while index + 1 < bytes.len() {
+        units.push(u16::from_be_bytes([bytes[index], bytes[index + 1]]));
+        index += 2;
+    }
+    units
 }
 
 fn units_to_string(units: &[u16]) -> String {
@@ -602,10 +603,9 @@ fn winansi_char(byte: u8) -> Option<char> {
 
 /// Windows-1252 printable characters for the 0x80-0x9F range.
 const WINANSI_HIGH: [char; 32] = [
-    '€', '\u{0081}', '‚', 'ƒ', '„', '…', '†', '‡',
-    'ˆ', '‰', 'Š', '‹', 'Œ', '\u{008D}', 'Ž', '\u{008F}',
-    '\u{0090}', '‘', '’', '“', '”', '•', '–', '—',
-    '˜', '™', 'š', '›', 'œ', '\u{009D}', 'ž', 'Ÿ',
+    '€', '\u{0081}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{008D}', 'Ž',
+    '\u{008F}', '\u{0090}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{009D}',
+    'ž', 'Ÿ',
 ];
 
 fn glyph_name(name: &str) -> Option<String> {
@@ -615,24 +615,23 @@ fn glyph_name(name: &str) -> Option<String> {
     if let Some(text) = named_glyph(name) {
         return Some(text.to_string());
     }
-    if let Some(hex) = name.strip_prefix("uni") {
-        if hex.len() >= 4
-            && hex.len().is_multiple_of(4)
-            && hex.bytes().all(|byte| byte.is_ascii_hexdigit())
-        {
-            let mut text = String::new();
-            let mut index = 0;
-            while index < hex.len() {
-                if let Ok(value) = u32::from_str_radix(&hex[index..index + 4], 16) {
-                    if let Some(ch) = char::from_u32(value) {
-                        text.push(ch);
-                    }
-                }
-                index += 4;
+    if let Some(hex) = name.strip_prefix("uni")
+        && hex.len() >= 4
+        && hex.len().is_multiple_of(4)
+        && hex.bytes().all(|byte| byte.is_ascii_hexdigit())
+    {
+        let mut text = String::new();
+        let mut index = 0;
+        while index < hex.len() {
+            if let Ok(value) = u32::from_str_radix(&hex[index..index + 4], 16)
+                && let Some(ch) = char::from_u32(value)
+            {
+                text.push(ch);
             }
-            if !text.is_empty() {
-                return Some(text);
-            }
+            index += 4;
+        }
+        if !text.is_empty() {
+            return Some(text);
         }
     }
     if let Some(hex) = name.strip_prefix('u')
@@ -815,8 +814,8 @@ pub(crate) fn simple_pdf() -> Vec<u8> {
 mod tests {
     use std::io::Write;
 
-    use flate2::write::ZlibEncoder;
     use flate2::Compression;
+    use flate2::write::ZlibEncoder;
 
     use super::*;
 
@@ -854,8 +853,8 @@ mod tests {
 
     #[test]
     fn extracts_arrays_breaks_and_compressed_streams() {
-        let ops = r#"BT /F1 12 Tf 100 700 Td [(Hel) 30 (lo) -300 (World)] TJ T* \
-            (Next line) Tj (Second) ' 1 2 (Third) " ET"#;
+        let ops = "BT /F1 12 Tf 100 700 Td [(Hel) 30 (lo) -300 (World)] TJ T* \
+            (Next line) Tj (Second) ' 1 2 (Third) \" ET";
         let content = compressed(ops.as_bytes());
         let pdf = one_page_pdf(
             WINANSI_FONT,
@@ -927,11 +926,7 @@ mod tests {
         let font: &[u8] = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica \
             /Encoding << /BaseEncoding /WinAnsiEncoding \
             /Differences [65 /B /space /bullet] >> >>";
-        let pdf = one_page_pdf(
-            font,
-            stream_object("", b"BT /F1 12 Tf (ABC) Tj ET"),
-            &[],
-        );
+        let pdf = one_page_pdf(font, stream_object("", b"BT /F1 12 Tf (ABC) Tj ET"), &[]);
         assert_eq!(extract(&pdf).unwrap(), "B •");
     }
 
