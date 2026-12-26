@@ -80,7 +80,7 @@ jobs:
         run: cargo test
 
       - name: Test the Python sidecar
-        run: python3 -m unittest discover -s sidecar -t sidecar -p "test_*.py"
+        run: python3 -m unittest discover -s sidecar -t . -p "test_*.py"
 
       - name: Build the sidecar binary (smoke test)
         run: |

@@ -1,6 +1,6 @@
 """Tests for the sidecar's RLM loop and snippet runner.
 
-Run with: python3 -m unittest discover -s sidecar -t sidecar -p "test_*.py"
+Run with: python3 -m unittest discover -s sidecar -t . -p "test_*.py"
 """
 
 import json
@@ -8,7 +8,10 @@ import subprocess
 import sys
 import unittest
 
-import main
+try:
+    import main
+except ImportError:  # package import when discovered from the repo root
+    from sidecar import main
 
 
 class FakeLlm:
