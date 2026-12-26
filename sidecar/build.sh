@@ -2,7 +2,10 @@
 # Builds the desktop sidecar binary into src-tauri/binaries/ with the
 # target-triple suffix Tauri expects for `externalBin`, e.g.
 # ai-labs-sidecar-x86_64-unknown-linux-gnu (suffix stripped at bundle
-# time). Run on the target platform; needs Python 3 and PyInstaller:
+# time). At desktop packaging time this binary is wired in through
+# `externalBin` in tauri.conf.json (kept out for now: Tauri's build
+# script requires the file to exist at compile time). Run on the
+# target platform; needs Python 3 and PyInstaller:
 #
 #   python3 -m venv /tmp/sidecar-venv
 #   /tmp/sidecar-venv/bin/pip install pyinstaller

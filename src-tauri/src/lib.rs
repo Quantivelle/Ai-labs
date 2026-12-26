@@ -33,23 +33,21 @@ pub fn run() {
             // The desktop Python sidecar. Its model calls come back
             // into Rust, so the key never enters that process.
             let llm_handle = app.handle().clone();
-            let llm: sidecar::LlmHandler =
-                std::sync::Arc::new(move |model_id, messages| {
-                    let key = llm_handle
-                        .state::<keys::KeyService>()
-                        .get_key()
-                        .map_err(SidecarError::from)?
-                        .ok_or(SidecarError::NoKey)?;
-                    let model = llm_handle
-                        .state::<db::Database>()
-                        .run(|db| models::cached_free_model(db, model_id))
-                        .map_err(SidecarError::from)?;
-                    if model.is_none() {
-                        return Err(SidecarError::ModelNotFree);
-                    }
-                    chat::complete_once(&key, model_id, messages)
-                        .map_err(SidecarError::from)
-                });
+            let llm: sidecar::LlmHandler = std::sync::Arc::new(move |model_id, messages| {
+                let key = llm_handle
+                    .state::<keys::KeyService>()
+                    .get_key()
+                    .map_err(SidecarError::from)?
+                    .ok_or(SidecarError::NoKey)?;
+                let model = llm_handle
+                    .state::<db::Database>()
+                    .run(|db| models::cached_free_model(db, model_id))
+                    .map_err(SidecarError::from)?;
+                if model.is_none() {
+                    return Err(SidecarError::ModelNotFree);
+                }
+                chat::complete_once(&key, model_id, messages).map_err(SidecarError::from)
+            });
             let sink_handle = app.handle().clone();
             let sink: sidecar::StepSink =
                 std::sync::Arc::new(move |job_id, index, code, output| {
@@ -63,9 +61,7 @@ pub fn run() {
                         }),
                     );
                 });
-            app.manage(std::sync::Arc::new(sidecar::SidecarManager::new(
-                llm, sink,
-            )));
+            app.manage(std::sync::Arc::new(sidecar::SidecarManager::new(llm, sink)));
             // Open the database early, without delaying the first screen.
             let handle = app.handle().clone();
             tauri::async_runtime::spawn_blocking(move || {

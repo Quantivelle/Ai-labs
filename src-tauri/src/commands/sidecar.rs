@@ -43,16 +43,11 @@ pub async fn run_sidecar_job(
     let (job_id, receiver) = manager.begin_job(&question, text.as_deref(), &model_id)?;
     let done_app = app.clone();
     std::thread::spawn(move || {
-        let result = receiver
-            .recv()
-            .unwrap_or(Err(SidecarError::SidecarFailed));
+        let result = receiver.recv().unwrap_or(Err(SidecarError::SidecarFailed));
         manager.end_job();
         match result {
             Ok(answer) => {
-                let _ = done_app.emit(
-                    "sidecar:done",
-                    json!({ "jobId": job_id, "answer": answer }),
-                );
+                let _ = done_app.emit("sidecar:done", json!({ "jobId": job_id, "answer": answer }));
             }
             Err(error) => {
                 let _ = done_app.emit(

@@ -37,8 +37,7 @@ fn a_job_runs_through_the_real_sidecar() {
         }
     });
     let (sink, steps) = recording_sink();
-    let manager =
-        SidecarManager::with_program("python3".into(), Some(script_path()), llm, sink);
+    let manager = SidecarManager::with_program("python3".into(), Some(script_path()), llm, sink);
 
     let (_job, receiver) = manager
         .begin_job("What starts it?", Some("Hello world"), "a/free")
@@ -57,12 +56,8 @@ fn a_job_runs_through_the_real_sidecar() {
 fn a_missing_program_reports_unavailable() {
     let llm: LlmHandler = Arc::new(|_model, _messages| Err(SidecarError::Unknown));
     let (sink, _steps) = recording_sink();
-    let manager = SidecarManager::with_program(
-        "/nonexistent/ai-labs-sidecar-xyz".into(),
-        None,
-        llm,
-        sink,
-    );
+    let manager =
+        SidecarManager::with_program("/nonexistent/ai-labs-sidecar-xyz".into(), None, llm, sink);
 
     let status = manager.status();
     assert!(!status.desktop_only);
@@ -75,8 +70,7 @@ fn a_missing_program_reports_unavailable() {
 
 #[test]
 fn a_crashing_sidecar_fails_the_job_and_is_forgotten() {
-    let llm: LlmHandler =
-        Arc::new(|_model, _messages| Ok("FINAL: never".to_owned()));
+    let llm: LlmHandler = Arc::new(|_model, _messages| Ok("FINAL: never".to_owned()));
     let (sink, _steps) = recording_sink();
     let manager = SidecarManager::with_program(
         "python3".into(),
@@ -86,10 +80,7 @@ fn a_crashing_sidecar_fails_the_job_and_is_forgotten() {
     );
 
     let (_job, receiver) = manager.begin_job("q?", None, "a/free").unwrap();
-    assert_eq!(
-        receiver.recv().unwrap(),
-        Err(SidecarError::SidecarFailed)
-    );
+    assert_eq!(receiver.recv().unwrap(), Err(SidecarError::SidecarFailed));
     manager.end_job();
     wait_until(|| !manager.status().running);
 }
@@ -106,8 +97,7 @@ fn stopping_a_job_reports_cancelled() {
         Err(SidecarError::SidecarFailed)
     });
     let (sink, _steps) = recording_sink();
-    let manager =
-        SidecarManager::with_program("python3".into(), Some(script_path()), llm, sink);
+    let manager = SidecarManager::with_program("python3".into(), Some(script_path()), llm, sink);
 
     let (_job, receiver) = manager.begin_job("q?", None, "a/free").unwrap();
     wait_until(|| entered.load(Ordering::SeqCst));

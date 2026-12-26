@@ -11,11 +11,11 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{mpsc, Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread;
 
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::chat::{ChatError, ContextLine, Role};
 use crate::db::DatabaseError;
@@ -165,7 +165,10 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// through env vars) or the bundled binary next to the app.
 #[derive(Debug, Clone)]
 enum Program {
-    Fixed { program: String, arg: Option<String> },
+    Fixed {
+        program: String,
+        arg: Option<String>,
+    },
     Bundled,
 }
 
@@ -205,10 +208,7 @@ impl SidecarManager {
                 program,
                 arg: Some(arg),
             },
-            (Ok(program), _) if !program.is_empty() => Program::Fixed {
-                program,
-                arg: None,
-            },
+            (Ok(program), _) if !program.is_empty() => Program::Fixed { program, arg: None },
             _ => Program::Bundled,
         };
         Self::with_spec(program, llm, sink)
@@ -430,10 +430,7 @@ fn read_loop(
             Some("step") => {
                 if let Some(id) = value.get("id").and_then(Value::as_u64) {
                     let index = value.get("index").and_then(Value::as_u64).unwrap_or(0);
-                    let code = value
-                        .get("code")
-                        .and_then(Value::as_str)
-                        .map(str::to_owned);
+                    let code = value.get("code").and_then(Value::as_str).map(str::to_owned);
                     let output = value
                         .get("output")
                         .and_then(Value::as_str)
@@ -517,8 +514,7 @@ fn drain(handle: &RunningHandle, error: SidecarError) {
 }
 
 fn write_json(handle: &RunningHandle, value: &Value) -> Result<(), SidecarError> {
-    let mut line =
-        serde_json::to_string(value).map_err(|_| SidecarError::SidecarFailed)?;
+    let mut line = serde_json::to_string(value).map_err(|_| SidecarError::SidecarFailed)?;
     line.push('\n');
     let mut stdin = lock(&handle.stdin);
     stdin

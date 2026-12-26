@@ -26,7 +26,6 @@
     }
   },
   "bundle": {
-    "externalBin": ["binaries/ai-labs-sidecar"],
     "active": true,
     "targets": "all",
     "icon": [
