@@ -18,8 +18,8 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::chat::{ChatError, ContextLine};
-use crate::db::chats::Role;
 use crate::db::DatabaseError;
+use crate::db::chats::Role;
 use crate::keys::KeyError;
 
 /// Answers one model call from the sidecar. Production reads the key
@@ -217,6 +217,7 @@ impl SidecarManager {
     }
 
     /// A manager that starts a fixed program; used by tests.
+    #[cfg(test)]
     pub fn with_program(
         program: String,
         arg: Option<String>,

@@ -5,10 +5,9 @@ fn script_path() -> String {
     format!("{}/../sidecar/main.py", env!("CARGO_MANIFEST_DIR"))
 }
 
-fn recording_sink() -> (
-    StepSink,
-    Arc<Mutex<Vec<(u64, u32, Option<String>, String)>>>,
-) {
+type RecordedSteps = Arc<Mutex<Vec<(u64, u32, Option<String>, String)>>>;
+
+fn recording_sink() -> (StepSink, RecordedSteps) {
     let steps = Arc::new(Mutex::new(Vec::new()));
     let recorded = Arc::clone(&steps);
     let sink: StepSink = Arc::new(move |job, index, code, output| {
