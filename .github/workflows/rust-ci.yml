@@ -1,0 +1,287 @@
+name: Rust CI
+
+# Runs on every push to any branch, including main.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Check, lint and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+    defaults:
+      run:
+        shell: bash
+        working-directory: src-tauri
+    steps:
+      # Actions are pinned to commits so a moved tag cannot change what runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Tauri system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential libwebkit2gtk-4.1-dev libssl-dev libxdo-dev \
+            libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+          rustc --version
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+
+      # Tauri embeds dist/ at compile time, so the frontend must exist first.
+      - name: Build the frontend
+        working-directory: .
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            src-tauri/target
+          key: rust-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.toml', 'src-tauri/Cargo.lock') }}
+          restore-keys: rust-${{ runner.os }}-
+
+      - name: Compile (cargo check)
+        run: cargo check --all-targets
+
+      # Later checks still run after a failure, so one run shows every problem.
+      - name: Format (cargo fmt)
+        if: ${{ !cancelled() }}
+        run: cargo fmt --check
+
+      - name: Lint (cargo clippy)
+        if: ${{ !cancelled() }}
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Test (cargo test)
+        if: ${{ !cancelled() }}
+        run: cargo test
+
+      - name: Test the Python sidecar
+        working-directory: sidecar
+        run: python3 -m unittest discover -p 'test_*.py'
+
+      - name: Build the sidecar binary (smoke test)
+        working-directory: .
+        run: |
+          python3 -m venv /tmp/sidecar-venv
+          /tmp/sidecar-venv/bin/pip install pyinstaller
+          /tmp/sidecar-venv/bin/pyinstaller --onefile --clean --name ai-labs-sidecar-x86_64-unknown-linux-gnu --distpath sidecar-dist sidecar/main.py
+          printf '{"id":1,"method":"ping"}\n' | timeout 30 sidecar-dist/ai-labs-sidecar-x86_64-unknown-linux-gnu | grep -q '"pong": true'
+
+      - name: Save Cargo.lock
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cargo-lock
+          path: src-tauri/Cargo.lock
+
+  # Compiles the Android-only code paths. It does not build or run the app.
+  android:
+    name: Android compile check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: always
+      ANDROID_TARGET: aarch64-linux-android
+    defaults:
+      run:
+        shell: bash
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust for Android
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --target "$ANDROID_TARGET"
+          rustup default stable
+
+      # Some crates compile C code and need the compiler from the Android NDK.
+      - name: Use the Android NDK
+        run: |
+          tools="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$tools/${ANDROID_TARGET}24-clang"
+          echo "CC_aarch64_linux_android=$tools/${ANDROID_TARGET}24-clang" >> "$GITHUB_ENV"
+          echo "AR_aarch64_linux_android=$tools/llvm-ar" >> "$GITHUB_ENV"
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+
+      # Tauri embeds dist/ at compile time, so the frontend must exist first.
+      - name: Build the frontend
+        working-directory: .
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            src-tauri/target
+          key: rust-android-${{ hashFiles('src-tauri/Cargo.toml', 'src-tauri/Cargo.lock') }}
+          restore-keys: rust-android-
+
+      - name: Compile and lint for Android (cargo clippy)
+        run: cargo clippy --target "$ANDROID_TARGET" -- -D warnings
+
+  # Builds an optimized APK for testers. It is signed with a throwaway debug key,
+  # so it cannot be published or update an earlier test build.
+  test-apk:
+    name: Build test APK
+    outputs:
+      file: ${{ steps.sign.outputs.file }}
+    needs: [rust, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust for Android
+        run: |
+          rustup toolchain install stable --profile minimal --target aarch64-linux-android --target armv7-linux-androideabi
+          rustup default stable
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            src-tauri/target
+          key: rust-apk-${{ hashFiles('src-tauri/Cargo.toml', 'src-tauri/Cargo.lock') }}
+          restore-keys: rust-apk-
+
+      - name: Install packages
+        run: bun install --frozen-lockfile
+
+      # The Android project is generated here and never committed.
+      # Both phone types are included because many low-end phones are 32-bit.
+      - name: Build the APK
+        run: |
+          set -o pipefail
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          bun run tauri android init --ci --skip-targets-install 2>&1 | tee "$RUNNER_TEMP/build.log"
+          bun run tauri android build --ci --apk --target aarch64 --target armv7 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+
+      - name: Sign the APK with a debug key
+        id: sign
+        run: |
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          apk="$RUNNER_TEMP/ai-labs-test-${GITHUB_SHA::7}.apk"
+          unsigned=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release-unsigned.apk')
+          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.keystore" -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/debug.keystore" --ks-pass pass:android --out "$apk" "$unsigned"
+          "$tools/apksigner" verify "$apk"
+          echo "path=$apk" >> "$GITHUB_OUTPUT"
+          echo "file=$(basename "$apk")" >> "$GITHUB_OUTPUT"
+          abis=$("$tools/aapt2" dump badging "$apk" | grep '^native-code')
+          echo "::notice title=Test APK::$(du -h "$apk" | cut -f1), $abis"
+
+      - name: Save the APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.sign.outputs.path }}
+          archive: false
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Show the end of the log
+        if: ${{ failure() }}
+        run: |
+          log=$(tail -c 3500 "$RUNNER_TEMP/build.log" | sed 's/\x1b\[[0-9;]*m//g; s/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::error title=End of log::$log"
+
+  # Catches a build that crashes on launch before testers download it. The
+  # emulator runs the phone APK by translating its ARM code.
+  start-apk:
+    name: Start test APK
+    needs: test-apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      APP: com.quantivelle.ailabs
+      ANDROID_AVD_HOME: ${{ github.workspace }}/avd
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.test-apk.outputs.file }}
+
+      - name: Start an emulator
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-34;google_apis;x86_64"
+          sudo chmod 666 /dev/kvm
+          mkdir -p "$ANDROID_AVD_HOME"
+          yes 2> /dev/null | "$tools/sdkmanager" "emulator" "$image" > /dev/null || true
+          echo no | "$tools/avdmanager" create avd --name test --package "$image" --device pixel_5
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/build.log" 2>&1 &
+          timeout 420 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+
+      - name: Start the app
+        run: |
+          adb root
+          adb wait-for-device
+          adb install "${{ needs.test-apk.outputs.file }}"
+          adb logcat -c
+          adb shell am start -W -n "$APP/.MainActivity"
+          for attempt in $(seq 1 12); do
+            sleep 5
+            adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+            adb shell cat /sdcard/screen.xml > "$RUNNER_TEMP/screen.xml" || true
+            if grep -q "Ask questions using your own AI" "$RUNNER_TEMP/screen.xml"; then found=1; break; fi
+          done
+          {
+            adb logcat -d '*:E' | tail -n 15
+            grep -o ' text="[^"]\+"' "$RUNNER_TEMP/screen.xml" | head -n 20
+          } > "$RUNNER_TEMP/build.log" || true
+          adb shell pidof "$APP"
+          test "${found:-0}" = 1
+          adb shell ls "/data/data/$APP/no_backup/ai-labs.db"
+          echo "::notice title=Emulator::The app started, showed AI Chat and created its database."
+
+      - name: Show the end of the log
+        if: ${{ failure() }}
+        run: |
+          log=$(tail -c 3500 "$RUNNER_TEMP/build.log" | sed 's/\x1b\[[0-9;]*m//g; s/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::error title=End of log::$log"

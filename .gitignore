@@ -1,0 +1,28 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+src-tauri/target/
+src-tauri/gen/
+*.tsbuildinfo
+
+# Python
+.venv/
+__pycache__/
+sidecar-dist/
+build/
+*.spec
+
+# Built sidecar binaries (see sidecar/build.sh)
+src-tauri/binaries/
+
+# Secrets and user data
+.env
+.env.*
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs and system files
+*.log
+.DS_Store
