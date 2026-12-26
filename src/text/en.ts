@@ -236,4 +236,65 @@ export const text = {
       unknown: "Something went wrong. Try opening the file again.",
     },
   },
+  advanced: {
+    name: "Advanced",
+    heading: "Advanced",
+    description:
+      "Bigger questions, worked through step by step with a Python helper on this computer.",
+    checking: "Checking for the Python helper…",
+    desktopOnlyTitle: "Desktop only",
+    desktopOnly:
+      "These step-by-step tools run a Python helper on a computer (Windows, Mac or Linux), so they are not available on a phone. AI Chat still works here as usual.",
+    unavailableTitle: "Python helper not found",
+    unavailable:
+      "The built-in Python helper could not be found on this computer. Ordinary AI Chat still works; reinstalling the app should restore the helper.",
+    questionLabel: "Your question",
+    questionPlaceholder: "Ask something that needs several steps…",
+    attachFile: "Attach a file (optional)",
+    attaching: "Opening…",
+    attached: (name: string) => `Attached: ${name}`,
+    removeFile: "Remove",
+    run: "Run step by step",
+    running: "Working…",
+    stop: "Stop",
+    stepsHeading: "Steps",
+    step: (number: number) => `Step ${number}`,
+    finalAnswer: "Answer",
+    stopped: "Stopped.",
+    needKey: "Add your OpenRouter key in AI Chat to use this.",
+    chooseModel: "Choose a free model above to run.",
+    somethingWrong: "Something went wrong. Try again.",
+    errors: {
+      desktop_only:
+        "These tools only run on a computer (Windows, Mac or Linux).",
+      busy: "A run is already in progress. Stop it first.",
+      invalid_input: "Write a question first.",
+      no_key: "Add your OpenRouter key in AI Chat to use this.",
+      invalid_key:
+        "OpenRouter didn't accept the key. Check it in AI Chat and try again.",
+      insufficient_credits:
+        "This key has no credits for that model. Pick another free model or check the key at OpenRouter.",
+      model_unavailable:
+        "That model is no longer available. Pick another free model above.",
+      model_not_free:
+        "That model is not listed as $0 by OpenRouter. Pick a free model above.",
+      rate_limited:
+        "OpenRouter is rate-limiting that model. Wait a moment, then try again.",
+      offline: "Couldn't reach OpenRouter. Check the connection and try again.",
+      server_error: "OpenRouter had a server error. Try again in a moment.",
+      bad_response: "OpenRouter sent an unexpected reply. Try again.",
+      too_long: "That question is too long. Shorten it and try again.",
+      unavailable: "Something went wrong. Try again.",
+      app_required:
+        "These tools only work in the installed app, not in a browser.",
+      sidecar_unavailable:
+        "The Python helper could not be found on this computer. Reinstalling the app should restore it.",
+      sidecar_failed:
+        "The Python helper stopped unexpectedly. Try again; ordinary AI Chat still works.",
+      too_many_steps:
+        "The helper ran out of steps without reaching an answer. Try a narrower question.",
+      cancelled: "Stopped.",
+      unknown: "Something went wrong. Try again.",
+    },
+  },
 } as const;

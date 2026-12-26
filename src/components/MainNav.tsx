@@ -1,4 +1,9 @@
-import { FileText, MessageSquare, NotebookPen } from "lucide-react";
+import {
+  FileText,
+  FlaskConical,
+  MessageSquare,
+  NotebookPen,
+} from "lucide-react";
 import type { ScreenId } from "@/lib/screens";
 import { cn } from "@/lib/utils";
 import { text } from "@/text/en";
@@ -7,6 +12,7 @@ const items = [
   { id: "chat", label: text.chat.name, Icon: MessageSquare },
   { id: "notes", label: text.notes.name, Icon: NotebookPen },
   { id: "documents", label: text.documents.name, Icon: FileText },
+  { id: "advanced", label: text.advanced.name, Icon: FlaskConical },
 ] as const;
 
 type MainNavProps = {

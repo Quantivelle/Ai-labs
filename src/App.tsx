@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MainNav } from "@/components/MainNav";
+import { AdvancedScreen } from "@/features/advanced/AdvancedScreen";
 import { ChatScreen } from "@/features/chat/ChatScreen";
 import { DocumentsScreen } from "@/features/documents/DocumentsScreen";
 import { NotesScreen } from "@/features/notes/NotesScreen";
@@ -35,6 +36,9 @@ export function App() {
               setCurrent("chat");
             }}
           />
+        </div>
+        <div className="h-full" hidden={current !== "advanced"}>
+          <AdvancedScreen />
         </div>
       </main>
     </div>
