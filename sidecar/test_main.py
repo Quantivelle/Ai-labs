@@ -1,6 +1,6 @@
 """Tests for the sidecar's RLM loop and snippet runner.
 
-Run with: python3 -m unittest discover -s sidecar -t . -p "test_*.py"
+Run with: python3 -m unittest discover -p "test_*.py" (from this directory)
 """
 
 import json
