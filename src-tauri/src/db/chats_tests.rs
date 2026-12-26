@@ -1,5 +1,6 @@
 use super::super::Database;
 use super::*;
+use crate::documents::MAX_FILE_BYTES;
 use crate::test_support::TempFolder;
 
 fn open(folder: &TempFolder) -> Database {
@@ -181,6 +182,93 @@ fn bad_titles_and_missing_chats_cannot_be_renamed() {
                 Err(DatabaseError::NotFound)
             );
             assert_eq!(list_chats(connection, 0)?[0].title, "Keep me");
+            Ok(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn a_document_chat_keeps_its_document_through_consent_and_removal() {
+    let folder = TempFolder::new("document-chat");
+    let database = open(&folder);
+
+    let chat = database
+        .run(|connection| {
+            let chat =
+                create_chat_with_document(connection, " book.pdf ", "Chapter one text", 1)?;
+            assert_eq!(chat.title, "book.pdf");
+
+            let attachment = get_attachment(connection, chat.id)?.unwrap();
+            assert_eq!(attachment.name, "book.pdf");
+            assert_eq!(attachment.text, "Chapter one text");
+            assert_eq!(attachment.shared_text, None);
+
+            share_attachment(connection, chat.id, "Chapter one")?;
+            let attachment = get_attachment(connection, chat.id)?.unwrap();
+            assert_eq!(attachment.shared_text.as_deref(), Some("Chapter one"));
+            Ok(chat)
+        })
+        .unwrap();
+    drop(database);
+
+    // The consent is still there after a restart, until removed.
+    open(&folder)
+        .run(|connection| {
+            let attachment = get_attachment(connection, chat.id)?.unwrap();
+            assert_eq!(attachment.shared_text.as_deref(), Some("Chapter one"));
+            remove_attachment(connection, chat.id)?;
+            assert_eq!(get_attachment(connection, chat.id)?, None);
+            Ok(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn deleting_a_chat_deletes_its_document() {
+    let folder = TempFolder::new("document-cascade");
+    open(&folder)
+        .run(|connection| {
+            let chat = create_chat_with_document(connection, "a.pdf", "Some text", 1)?;
+            delete_chat(connection, chat.id)?;
+            assert_eq!(get_attachment(connection, chat.id)?, None);
+            Ok(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn bad_documents_and_shares_are_rejected() {
+    let folder = TempFolder::new("document-bad");
+    open(&folder)
+        .run(|connection| {
+            for text in ["", "   "] {
+                assert_eq!(
+                    create_chat_with_document(connection, "a.pdf", text, 1),
+                    Err(DatabaseError::InvalidInput)
+                );
+            }
+            let huge = "x".repeat(MAX_FILE_BYTES as usize + 1);
+            assert_eq!(
+                create_chat_with_document(connection, "a.pdf", &huge, 1),
+                Err(DatabaseError::InvalidInput)
+            );
+            assert_eq!(
+                create_chat_with_document(connection, "  ", "text", 1),
+                Err(DatabaseError::InvalidInput)
+            );
+
+            let chat = create_chat_with_document(connection, "a.pdf", "Chapter one", 1)?;
+            // Consent covers a prefix of the document, nothing else.
+            for shared in ["", "   ", "Chapter two", "xChapter one"] {
+                assert_eq!(
+                    share_attachment(connection, chat.id, shared),
+                    Err(DatabaseError::InvalidInput)
+                );
+            }
+            assert_eq!(
+                share_attachment(connection, 9999, "Chapter"),
+                Err(DatabaseError::NotFound)
+            );
             Ok(())
         })
         .unwrap();

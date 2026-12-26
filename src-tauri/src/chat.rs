@@ -145,11 +145,38 @@ pub fn fits_context(content: &str, context_length: i64) -> bool {
     message_cost(content) <= context_budget(context_length)
 }
 
+/// Whether a consented document prefix and a question fit the budget
+/// together. Checked before anything is saved or sent.
+pub fn document_fits(name: &str, shared: &str, question: &str, context_length: i64) -> bool {
+    let line = document_system_line(name, shared);
+    message_cost(&line) + message_cost(question) <= context_budget(context_length)
+}
+
+/// The system line that carries a shared document into the request. It
+/// exists only in the request, never in the saved history. The file name
+/// is display text, so quotes and control characters are flattened out.
+pub fn document_system_line(name: &str, shared: &str) -> String {
+    let name: String = name
+        .chars()
+        .map(|ch| if ch == '"' || ch.is_control() { ' ' } else { ch })
+        .collect();
+    format!(
+        "The user shared a document named \"{}\". Answer their questions about it.\n\n{}",
+        name.trim(),
+        shared
+    )
+}
+
 /// Picks the newest saved messages that fit the budget, oldest first.
 /// The newest message is always kept; older ones drop out of the
 /// request only, never out of the saved history.
 pub fn build_context(messages: &[Message], context_length: i64) -> Vec<ContextLine> {
-    let budget = context_budget(context_length);
+    build_with_budget(messages, context_budget(context_length))
+}
+
+/// Picks the newest saved messages that fit within `budget` tokens,
+/// oldest first.
+fn build_with_budget(messages: &[Message], budget: i64) -> Vec<ContextLine> {
     let mut used = 0;
     let mut picked = Vec::new();
     for message in messages.iter().rev() {
@@ -486,8 +513,32 @@ pub fn prepare_send(
     };
     let user_message = chats::add_message(db, id, Role::User, content.to_owned(), now)?;
     let recent = chats::list_recent_messages(db, id, HISTORY_LIMIT)?;
+
+    // A consented document leads the request as a system line that is
+    // never saved as a message. Its cost comes off the history budget.
+    let system = chats::get_attachment(db, id)?.and_then(|attachment| {
+        attachment
+            .shared_text
+            .as_ref()
+            .map(|shared| document_system_line(&attachment.name, shared))
+    });
+    let budget = match &system {
+        Some(line) => context_budget(context_length) - message_cost(line),
+        None => context_budget(context_length),
+    };
+    let mut history = build_with_budget(&recent, budget);
+    if let Some(line) = system {
+        history.insert(
+            0,
+            ContextLine {
+                role: Role::System,
+                content: line,
+            },
+        );
+    }
+
     Ok(Prepared {
-        history: build_context(&recent, context_length),
+        history,
         chat_id: id,
         user_message,
     })

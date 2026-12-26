@@ -121,3 +121,47 @@ fn titles_come_from_the_first_message() {
     assert_eq!(chat_title("   \nnext"), "Chat");
     assert_eq!(chat_title(&"x".repeat(100)).chars().count(), 60);
 }
+
+#[test]
+fn the_document_line_flattens_the_file_name() {
+    let line = document_system_line("a \"quoted\"\nname.pdf", "Chapter one");
+    assert!(line.contains("\"a  quoted name.pdf\""));
+    assert_eq!(line.matches('\n').count(), 2);
+    assert!(line.ends_with("Chapter one"));
+}
+
+#[test]
+fn a_document_and_question_must_fit_together() {
+    let shared = "a".repeat(90);
+    assert!(document_fits("n.pdf", &shared, "q", 400));
+    assert!(!document_fits("n.pdf", &shared, "q", 40));
+}
+
+#[test]
+fn a_shared_document_leads_the_context() {
+    let folder = crate::test_support::TempFolder::new("shared-document");
+    let database = crate::db::Database::new(folder.0.join("database/test.db"));
+    database
+        .run(|db| {
+            let chat =
+                crate::db::chats::create_chat_with_document(db, "book.pdf", "Chapter one text", 1)?;
+
+            // Before consent the document is not in the request at all.
+            let prepared = prepare_send(db, Some(chat.id), "What is this?", 4000, 2)?;
+            assert!(prepared.history.iter().all(|line| line.role != Role::System));
+
+            crate::db::chats::share_attachment(db, chat.id, "Chapter one")?;
+            let prepared = prepare_send(db, Some(chat.id), "And then?", 4000, 3)?;
+            assert_eq!(prepared.history[0].role, Role::System);
+            assert!(prepared.history[0].content.contains("book.pdf"));
+            assert!(prepared.history[0].content.ends_with("Chapter one"));
+            assert_eq!(prepared.history.len(), 3);
+
+            // Removing the document takes it back out of the request.
+            crate::db::chats::remove_attachment(db, chat.id)?;
+            let prepared = prepare_send(db, Some(chat.id), "Again?", 4000, 4)?;
+            assert!(prepared.history.iter().all(|line| line.role != Role::System));
+            Ok(())
+        })
+        .unwrap();
+}

@@ -6,7 +6,7 @@ use tauri::{AppHandle, Manager};
 use super::database::now;
 use crate::chat::{self, ActiveGeneration, ChatError, Generation};
 use crate::db::Database;
-use crate::db::chats::Message;
+use crate::db::chats::{self, Message};
 use crate::keys::KeyService;
 use crate::models;
 
@@ -77,6 +77,33 @@ async fn start(
     };
     if !chat::fits_context(&content, model.context_length) {
         return Err(ChatError::TooLong);
+    }
+
+    // A consented document rides along as a system line. If it and the
+    // question cannot fit together, nothing is saved or sent.
+    if let Some(chat_id) = chat_id {
+        let lookup_app = app.clone();
+        let attachment = tauri::async_runtime::spawn_blocking(move || {
+            lookup_app
+                .state::<Database>()
+                .run(|db| chats::get_attachment(db, chat_id))
+                .map_err(ChatError::from)
+        })
+        .await
+        .map_err(|_| ChatError::Unavailable)??;
+        if let Some(attachment) = attachment {
+            if let Some(shared_text) = &attachment.shared_text {
+                let fits = chat::document_fits(
+                    &attachment.name,
+                    shared_text,
+                    &content,
+                    model.context_length,
+                );
+                if !fits {
+                    return Err(ChatError::TooLong);
+                }
+            }
+        }
     }
 
     let save_app = app.clone();

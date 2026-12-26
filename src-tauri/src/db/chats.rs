@@ -3,6 +3,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
 use super::DatabaseError;
+use crate::documents::MAX_FILE_BYTES;
 
 /// Rows returned at a time, so long histories stay fast on low-end devices.
 const PAGE_SIZE: u32 = 50;
@@ -44,6 +45,8 @@ pub struct Chat {
 pub enum Role {
     User,
     Assistant,
+    /// Only ever built in memory for a request; never stored as a message.
+    System,
 }
 
 impl Role {
@@ -51,6 +54,7 @@ impl Role {
         match self {
             Self::User => "user",
             Self::Assistant => "assistant",
+            Self::System => "system",
         }
     }
 }
@@ -60,6 +64,7 @@ impl FromSql for Role {
         match value.as_str()? {
             "user" => Ok(Self::User),
             "assistant" => Ok(Self::Assistant),
+            "system" => Ok(Self::System),
             _ => Err(FromSqlError::InvalidType),
         }
     }
@@ -143,6 +148,103 @@ fn read_chat(connection: &Connection, chat_id: i64) -> Result<Chat, DatabaseErro
         })
         .optional()?
         .ok_or(DatabaseError::NotFound)
+}
+
+/// A document attached to a chat for asking the AI about it. The text
+/// stays on this device; only the consented `shared_text` prefix is ever
+/// sent, and only as request context, never as a saved message.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Attachment {
+    pub name: String,
+    pub text: String,
+    pub shared_text: Option<String>,
+}
+
+const INSERT_ATTACHMENT: &str = "
+    INSERT INTO document_attachments (chat_id, name, text, created_at)
+    VALUES (?1, ?2, ?3, ?4)";
+const READ_ATTACHMENT: &str = "
+    SELECT name, text, shared_text FROM document_attachments WHERE chat_id = ?1";
+const SHARE_ATTACHMENT: &str = "
+    UPDATE document_attachments SET shared_text = ?1 WHERE chat_id = ?2";
+const DELETE_ATTACHMENT: &str = "DELETE FROM document_attachments WHERE chat_id = ?1";
+const MAX_ATTACHMENT_NAME_CHARS: usize = 512;
+
+/// Creates a chat titled with the document's name, with the document
+/// attached to it: both or neither.
+pub fn create_chat_with_document(
+    connection: &mut Connection,
+    name: &str,
+    text: &str,
+    now: i64,
+) -> Result<Chat, DatabaseError> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > MAX_ATTACHMENT_NAME_CHARS {
+        return Err(DatabaseError::InvalidInput);
+    }
+    if text.trim().is_empty() || text.len() as u64 > MAX_FILE_BYTES {
+        return Err(DatabaseError::InvalidInput);
+    }
+    let short: String = name.chars().take(MAX_TITLE_CHARS).collect();
+    let title = clean_title(&short)?;
+
+    let transaction = connection.transaction()?;
+    transaction.execute(INSERT_CHAT, params![title, now])?;
+    let chat_id = transaction.last_insert_rowid();
+    let values = params![chat_id, name, text, now];
+    transaction.execute(INSERT_ATTACHMENT, values)?;
+    transaction.commit()?;
+
+    Ok(Chat {
+        id: chat_id,
+        title: title.to_owned(),
+        created_at: now,
+        updated_at: now,
+    })
+}
+
+/// The document attached to a chat, if there is one.
+pub fn get_attachment(
+    connection: &Connection,
+    chat_id: i64,
+) -> Result<Option<Attachment>, DatabaseError> {
+    connection
+        .query_row(READ_ATTACHMENT, params![chat_id], |row| {
+            Ok(Attachment {
+                name: row.get(0)?,
+                text: row.get(1)?,
+                shared_text: row.get(2)?,
+            })
+        })
+        .optional()
+}
+
+/// Records the exact document prefix the user consented to share. It must
+/// be a prefix of the attached text: consent covers no more than this.
+pub fn share_attachment(
+    connection: &Connection,
+    chat_id: i64,
+    shared_text: &str,
+) -> Result<(), DatabaseError> {
+    let attachment = get_attachment(connection, chat_id)?.ok_or(DatabaseError::NotFound)?;
+    if shared_text.trim().is_empty()
+        || shared_text.len() as u64 > MAX_FILE_BYTES
+        || !attachment.text.starts_with(shared_text)
+    {
+        return Err(DatabaseError::InvalidInput);
+    }
+    if connection.execute(SHARE_ATTACHMENT, params![shared_text, chat_id])? == 0 {
+        return Err(DatabaseError::NotFound);
+    }
+    Ok(())
+}
+
+/// Detaches the document from a chat. Text already sent stays sent;
+/// future messages simply no longer include it.
+pub fn remove_attachment(connection: &Connection, chat_id: i64) -> Result<(), DatabaseError> {
+    connection.execute(DELETE_ATTACHMENT, params![chat_id])?;
+    Ok(())
 }
 
 pub fn add_message(
