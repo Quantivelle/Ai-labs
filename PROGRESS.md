@@ -4,7 +4,7 @@ Update after every task. Rules are in `AGENTS.md`; structure is in
 `ARCHITECTURE.md`.
 
 **Last updated:** 2026-12-23
-**Current phase:** AI Chat with Document Context complete (step 7). The first release's parts are built: AI Chat, Notes, Document Reading and opt-in document sending with consent. Real-device testing is next
+**Current phase:** Python Sidecar complete (step 8): the desktop Advanced screen runs step-by-step document jobs through a local Python helper, with every model call going through Rust. Next is step 9 (Local Search) design for Owner approval; real-device testing is still pending for AI Chat, Notes, Documents and Advanced
 **Application code:** the app starts in an Android emulator; no real device tested yet
 
 ## Completed
@@ -70,7 +70,9 @@ and testers must allow installs from unknown sources.
 - **Try:** writing, searching and deleting notes; Back with unsaved text; closing
   and reopening the app; opening `.txt`, `.md` and `.pdf` files; adding and removing an
   OpenRouter key on AI Chat; the free model list online, offline, and on refresh; sending a message with a key and a chosen free model, watching the reply stream in, stopping it, and the error messages; opening, renaming and deleting chats from the chat list; asking AI about an open
-document and approving or cancelling the consent dialog; layout, speed and dark mode.
+document and approving or cancelling the consent dialog; on a desktop, running an
+Advanced step-by-step job on a file with a free model, watching the steps, stopping
+a run and reading the final answer; layout, speed and dark mode.
 
 ## Next phase: AI Chat Integration (needs Owner approval)
 
@@ -126,19 +128,33 @@ Suggested order, one approval at a time:
    - [x] Shared text travels as a system line built at send time, never saved as a message; Rust re-checks the budget before saving or sending
    - [ ] Tried on a real Android device or desktop
 
+## Completed phase: Python Sidecar (step 8)
+
+1. [x] **Advanced step-by-step jobs (desktop only).** From Advanced, the
+   user asks a question about a file; a local Python helper works through
+   small steps on the file's text and gives a final answer, shown live.
+   Standard AI Chat keeps working if the helper is missing or fails.
+   - [x] Python helper (`sidecar/main.py`, standard library only) talks JSON lines with Rust and asks Rust for every model call, so the API key never enters Python
+   - [x] Rust starts the helper only when a job runs, runs one job at a time, and a crash or Stop ends the job cleanly; the next job starts fresh
+   - [x] The chosen model must be on the saved $0 list; Rust re-checks the key and price on every call
+   - [x] Generated code runs with limited built-ins, a step budget and capped output; runs are not saved
+   - [x] Android shows a "Desktop only" notice instead of the job form
+   - [x] CI tests the helper and smoke-builds its binary with PyInstaller; bundling into the desktop app comes at packaging time
+   - [ ] Tried on a real desktop
+
 ## First release (not scheduled)
 
 - [ ] Theme setting and full accessibility check
 - [x] Document Reading: basic PDF (lopdf chosen over `pdf-extract`)
 - [x] AI Chat: key settings, free model list, streaming messages, chat list
 - [x] Opt-in sending of documents to AI, with the consent screen
+- [x] Advanced Python sidecar (desktop only): step-by-step document jobs with live steps
 - [ ] Android build tested on a low-end phone
 
 ## Later work
 
 - Stability phase: commit `Cargo.lock` and add `--locked` to the workflow
-- Python sidecar skeleton (desktop only)
-- RLM workflows, complex documents and data analysis (desktop)
+- Deeper RLM workflows: multi-file jobs, recursive sub-questions and richer data analysis (desktop)
 - MCP tools, code editor, terminal and web search
 - Task reminders and persistent local memory
 - Lessons and quizzes
@@ -198,6 +214,8 @@ The desktop app and real phones are untested, so others may exist.
 | 2026-12-23 | Search notes with `LIKE`; tell users notes are lost on uninstall |
 | 2026-12-23 | Leave `Cargo.lock` for a later Stability phase |
 | 2026-12-23 | Store API keys in the OS secure store through Rust `keyring-core` crates (Android Keystore-backed); memory-only fallback with a warning |
+| 2026-12-23 | The Python sidecar never holds the API key: it asks Rust for each model call, and Rust re-checks the free-model list every time |
+| 2026-12-23 | Advanced shows a "Desktop only" notice on Android; the sidecar binary is bundled at desktop packaging time and smoke-built in CI until then |
 
 ## Decisions waiting for the Owner
 
@@ -223,3 +241,9 @@ The desktop app and real phones are untested, so others may exist.
 | 2026-12-23 | Added SQLite chat history and the test APK build |
 | 2026-12-23 | Added Notes: storage, search, editing and delete confirmation |
 | 2026-12-23 | Added OpenRouter key settings: secure storage, reusable input dialog |
+| 2026-12-23 | Added the free model list from OpenRouter's $0 listings, cached in SQLite |
+| 2026-12-23 | Added streaming AI Chat through Rust, with stop and plain-language errors |
+| 2026-12-23 | Added the chat list: open, rename and delete saved chats |
+| 2026-12-23 | Added basic PDF reading (step 6) |
+| 2026-12-23 | Added opt-in document sending with consent (step 7) |
+| 2026-12-23 | Added the desktop Python sidecar and Advanced screen (step 8) |

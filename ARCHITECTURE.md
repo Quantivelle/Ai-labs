@@ -53,7 +53,8 @@ has no accounts, feeds or posting. Tauri commands are local calls inside the app
 | Notes | First |
 | Document Reading: text, Markdown and basic PDF | First |
 | Opt-in sending of a document to AI | First |
-| Python sidecar, RLM workflows, complex documents and data analysis | Later |
+| Python sidecar: basic step-by-step document jobs (desktop only) | Built (step 8) |
+| Deeper RLM workflows, complex documents and data analysis (desktop) | Later |
 | MCP tools, code editor, terminal, web search | Later |
 | Task reminders and persistent local memory | Later |
 | Lessons and quizzes | Later |
@@ -71,7 +72,7 @@ the next suitable one or explains what is missing.
 | Notes and local search | Rust + SQLite | Rust + SQLite |
 | AI chat and reasoning | OpenRouter | OpenRouter |
 | Scanned or complex documents | AI with consent; Python later | AI with consent |
-| RLM workflows (later) | Python + OpenRouter | Direct AI request, with a notice that RLM needs desktop |
+| RLM workflows | Python + OpenRouter | Direct AI request, with a notice that RLM needs desktop |
 | Complex data analysis (later) | Python | "Available on desktop" |
 | Code editor (later) | Monaco | Plain text area |
 | Terminal and local MCP servers (later) | Yes | No |
@@ -102,19 +103,21 @@ parsing, and encrypted or text-less PDFs get their own plain-language errors.
 │   ├── App.tsx         # layout and screen switching
 │   ├── styles.css
 │   ├── components/ui/
-│   ├── features/       # chat, notes, documents, settings
+│   ├── features/       # chat, notes, documents, advanced, settings
 │   ├── ai/             # orchestrator, providers; later: tools, mcp, search
 │   ├── lib/commands/   # the only code that calls Rust
 │   └── text/
 ├── src-tauri/
 │   ├── src/            # commands, db, keys, net, files, documents, jobs
-│   │                   # desktop: python; later: terminal
+│   │                   # desktop: sidecar manager; later: terminal
 │   ├── migrations/
 │   ├── capabilities/
 │   └── tauri.conf.json
-└── python/             # later: desktop only, advanced work
-    ├── engine/         # main.py; later: rlm, documents, analysis
-    └── tests/
+└── sidecar/            # desktop only: Python helper for Advanced jobs
+    ├── __init__.py     # package marker for test discovery
+    ├── main.py         # RLM loop over JSON-lines IPC
+    ├── test_main.py
+    └── build.sh        # PyInstaller build for desktop packaging
 ```
 
 Create folders only when the first real file needs them.
@@ -137,17 +140,26 @@ Create folders only when the first real file needs them.
 - Reads text, Markdown and basic PDFs in the background, with size limits,
   progress and cancel. A damaged file must not crash the app.
 - Owns SQLite, the secure key store and requests that carry keys.
-- Later, on desktop, starts and stops the Python sidecar and runs approved
-  terminal commands.
+- On desktop, starts and stops the Python sidecar (`sidecar.rs`) and answers
+  its model requests; later, runs approved terminal commands.
 
-### Advanced layer (Python, desktop only, later)
+### Advanced layer (Python, desktop only)
 
-- Runs as a **sidecar**: a separate program bundled with the desktop app only.
+- Runs as a **sidecar**: a separate program bundled with the desktop app only
+  (bundling happens at packaging time; `sidecar/build.sh` builds it with
+  PyInstaller and CI smoke-builds it).
 - Handles complex documents, data analysis and file generation.
-- Runs **RLM (Recursive Language Model)** workflows. These split long content
-  into smaller pieces, call the user's connected model on them recursively and
-  combine the results, within fixed limits on depth, steps and tokens.
+- Runs basic **RLM (Recursive Language Model)** workflows. These split the work
+  into small steps over the document text, call the user's connected model on
+  each step and combine the results, within fixed limits on steps, code lines
+  and output size. Deeper recursion is later work.
 - RLM is a way of using remote models. It is not a local model.
+- Starts lazily, only when a job runs; one job at a time. Stop or a crash ends
+  the helper and fails the job cleanly; the next job starts a fresh helper.
+- The helper (`sidecar/main.py`, Python standard library only) talks to Rust in
+  JSON lines and asks Rust for every model call, so it never sees the API key.
+- Generated snippets run in a restricted namespace with a line-step budget and
+  capped output. Runs are not saved.
 - Never receives API keys and never opens SQLite.
 
 ## 6. Storage
@@ -161,13 +173,15 @@ Create folders only when the first real file needs them.
 | API keys | Operating system's secure store |
 | Imported and generated files | App data folder |
 
-- **Schema:** `chats`, `messages`, `notes` and `model_cache` (one row: the saved free-model list as JSON plus its fetch time). Deleting a chat deletes its messages.
+- **Schema:** `chats`, `messages`, `notes`, `model_cache` (one row: the saved free-model list as JSON plus its fetch time) and `document_attachments` (one per chat: file name, full text and the consented shared prefix). Deleting a chat deletes its messages and its attachment.
   Times are whole numbers: milliseconds since 1970, UTC.
 - **Note search** uses `LIKE`, which needs no extra index or memory. Consider FTS5
   only if search becomes slow on low-end phones.
   Later features add tables through new migrations.
 - **Location:** `database/ai-labs.db` in the app data folder. On Android it is
   `no_backup/ai-labs.db`, so Android leaves it out of cloud backups.
+- **Advanced runs are not saved.** Sidecar questions and file text exist only
+  in memory for the run; only the live steps and the final answer are shown.
 - **Not encrypted.** On desktop, other users of the same computer cannot open the
   folder, but anyone with full access to the device can read it.
 - **Limits:** titles up to 200 characters and messages up to 1 MB. Lists are
@@ -300,11 +314,12 @@ capability gives the UI access to that plugin.
 2. Rust checks the destination, adds the key and sends it over HTTPS.
 3. Rust streams the reply to the UI and saves the finished chat.
 
-**Python task (desktop, later)**
+**Python task (desktop)**
 
 1. TypeScript asks Rust to start a task.
 2. Rust starts the sidecar if needed and sends JSON over stdin.
 3. Python returns JSON over stdout and logs to stderr.
 4. If Python needs an AI call, it asks Rust, which adds the key. The user must
    already have agreed to the content being sent.
-5. Rust validates the result and stops the sidecar when idle.
+5. Rust validates the result; Stop, a crash or the end of the job ends the
+   helper, and the next job starts a fresh one.
